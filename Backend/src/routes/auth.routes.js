@@ -1,11 +1,11 @@
 import { Router } from "express";
-import * as authController from "../controller/auth.controller.js"
+import { register, login, logout } from "../controller/auth.controller.js";
+import { verifyToken } from "../middleware/auth.middleware.js";
 
 const authRouter = Router();
 
-
-authRouter.post("/register",authController.register);
-
-
+authRouter.post("/register", register);
+authRouter.post("/login", login);
+authRouter.post("/logout", verifyToken, logout);
 
 export default authRouter;

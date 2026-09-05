@@ -5,20 +5,20 @@ const roomSchema = new mongoose.Schema(
         roomCode: {
             type: String,
             unique: true,
-            required: [true, "Room code is required"],
+            required: true,
             trim: true,
             index: true,
             uppercase: true
         },
         host: {
             type: Schema.Types.ObjectId,
-            ref: "User",
-            required: [true, "Host is required"]
+            ref: "User"
         },
-        members: [
+        member: [
             {
                 type: Schema.Types.ObjectId,
-                ref: "User"
+                ref: "User",
+                default: []
             }
         ],
         isActive: {
@@ -28,6 +28,7 @@ const roomSchema = new mongoose.Schema(
         currentVideo: {
             videoId: {
                 type: String,
+                required: true,
                 default: ""
             },
             title: {
@@ -49,6 +50,6 @@ const roomSchema = new mongoose.Schema(
     }
 );
 
-const roomModel = mongoose.model("Room", roomSchema);
+const roomModel = mongoose.model("room", roomSchema);
 
 export default roomModel;

@@ -1,4 +1,4 @@
-import userModel from "../models/user.model.js";
+import userModel from "./auth.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
@@ -66,6 +66,7 @@ export async function register(req, res) {
         });
     }
 }
+<<<<<<< HEAD:Backend/src/controller/auth.controller.js
 
 export async function login(req, res) {
     try {
@@ -145,3 +146,5 @@ export async function logout(req, res) {
     }
 }
 
+=======
+>>>>>>> develop:Backend/src/modules/auth/auth.controller.js

@@ -12,7 +12,8 @@ const userSchema = new mongoose.Schema(
             required: [true, "Email is required"],
             unique: true,
             lowercase: true,
-            trim: true
+            trim: true,
+            sparse: true
         },
         password: {
             type: String,
@@ -21,6 +22,13 @@ const userSchema = new mongoose.Schema(
         avatar: {
             type: String,
             default: ""
+        },
+        isGuest: {
+            type: Boolean,
+            default: false
+        },
+        guestExpiresAt: {
+            type: Date
         }
     },
     {

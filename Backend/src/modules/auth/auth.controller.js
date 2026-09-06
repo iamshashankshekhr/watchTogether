@@ -4,10 +4,8 @@ import jwt from "jsonwebtoken";
 
 export async function register(req, res) {
     try {
-
-        // Take out all details from body
         const { name, email, password, avatar } = req.body;
-        
+
         if (!name || !email || !password) {
             return res.status(400).json({
                 message: "Name, email, and password are required"
@@ -23,11 +21,8 @@ export async function register(req, res) {
             });
         }
 
-
-
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        //Create user model
         const user = await userModel.create({
             name: name.trim(),
             email: normalizedEmail,
@@ -66,7 +61,6 @@ export async function register(req, res) {
         });
     }
 }
-<<<<<<< HEAD:Backend/src/controller/auth.controller.js
 
 export async function login(req, res) {
     try {
@@ -81,7 +75,7 @@ export async function login(req, res) {
         const normalizedEmail = email.trim().toLowerCase();
 
         const user = await userModel.findOne({ email: normalizedEmail });
-        
+
         if (!user) {
             return res.status(401).json({ message: "Invalid email or password" });
         }
@@ -114,10 +108,6 @@ export async function login(req, res) {
             },
             token
         });
-
-
-
-
     } catch (error) {
         console.error("Login error:", error);
         return res.status(500).json({
@@ -125,9 +115,8 @@ export async function login(req, res) {
             error: error.message
         });
     }
-
-
 }
+
 export async function logout(req, res) {
     try {
         res.clearCookie("token", {
@@ -145,6 +134,3 @@ export async function logout(req, res) {
         });
     }
 }
-
-=======
->>>>>>> develop:Backend/src/modules/auth/auth.controller.js

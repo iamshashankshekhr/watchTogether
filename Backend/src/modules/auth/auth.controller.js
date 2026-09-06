@@ -134,3 +134,63 @@ export async function logout(req, res) {
         });
     }
 }
+
+export async function guestLogin(req, res) {
+    try {
+        // Generate random num for Guest_
+        const randomDigit = Math.floor(1000 + Math.random() * 9000);
+        const guestUsername = `Guest_${randomDigit}`;
+
+        // Set expiration time for 20 minutes
+        const twentyMinutes = 20 * 60 * 1000;
+        const expiresAtDate = new Date(Date.now() + twentyMinutes);
+
+        // Save guest user profile
+        const guestUser = await userModel.create({
+            name: guestUsername,
+            isGuest: true,
+            guestExpiresAt: expiresAtDate
+        });
+
+        const token = jwt.sign(
+            {
+                id: guestUser._id,
+                isGuest: true
+
+        },process.env.JWT_SECRET,
+        {
+            expiresIn: "20m"
+        }
+        
+    )
+
+
+    res.cookie("token",token,{
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        maxAge: twentyMinutes
+    })
+
+    // 6. Return response
+    return res.status(201).json({
+      success: true,
+      message: 'Logged in as guest successfully',
+      user: {
+        id: guestUser._id,
+        name: guestUser.name,
+        isGuest: true
+      }
+    });
+
+
+    } catch (error) {
+        return res.status(500).json({
+      success: false,
+      message: 'Guest login failed',
+      error: error.message
+    });
+        
+}
+
+}

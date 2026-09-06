@@ -61,6 +61,10 @@ export async function register(req, res) {
         });
     }
 }
+<<<<<<< Updated upstream
+=======
+
+>>>>>>> Stashed changes
 
 export async function login(req, res) {
     try {

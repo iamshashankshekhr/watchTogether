@@ -1,10 +1,13 @@
-# Node & Env
+# Dependencies
 node_modules/
 **/node_modules/
+
+# Environment Variables
 .env
 **/.env
 .env.*
 !.env.example
 
-# Mac
+# OS Files
 .DS_Store
+Thumbs.db

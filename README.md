@@ -2,14 +2,9 @@
 
 <div align="center">
 
-![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5.x-000000?style=for-the-badge&logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
-![JWT](https://img.shields.io/badge/Auth-JWT_Cookie-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
-
 **Watch YouTube videos in perfect real-time sync with your friends, wherever they are.**
 
-[Features](#-features) • [Architecture](#-architecture) • [API Reference](#-api-reference) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap) • [Detailed Docs](./PROJECT_DOCUMENTATION.md)
+[Features](#-features) • [Architecture](#-architecture) • [API Reference](#-api-reference) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -23,11 +18,11 @@
 
 ## ✨ Features
 
-- 🔑 **Secure Authentication**: Register and login with password hashing (`bcrypt`) and HTTP-only JWT cookies.
+- 🔑 **Secure Authentication**: Register and login with password hashing and HTTP-only JWT cookies.
 - 🚪 **Virtual Rooms**: Instant 6-digit unique room codes generated cryptographically.
 - 👥 **Member Management**: Join with a code, see who is in the room, and handle graceful leaves (room auto-closes if host leaves).
-- 🎬 **Synced Video State**: Room schema tracking `videoId`, playback state, and current timestamp.
-- 📡 **Real-time Sync** *(In Progress)*: WebSocket events powered by Socket.io for live video playback controls.
+- 🎬 **Synced Video State**: Room tracking for video status, playback state, and current timestamp.
+- 📡 **Real-time Sync** *(In Progress)*: Live video playback controls across all participants.
 
 ---
 
@@ -40,33 +35,32 @@
                                   │  - Chat & Participant UI      │
                                   └───────────────┬───────────────┘
                                                   │
-                                  HTTP (REST)     │     WebSockets (Socket.io)
-                                  [Auth & Rooms]  │     [Live Sync & Chat]
+                                  HTTP (REST)     │     WebSockets
+                                  [Auth & Rooms]  │     [Live Sync]
                                                   ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                   Node.js / Express.js Backend                                   │
+│                                             Backend                                              │
 │                                                                                                  │
 │   ┌───────────────────────────┐      ┌───────────────────────────┐      ┌────────────────────┐   │
-│   │        Auth Module        │      │        Room Module        │      │   Socket Server    │   │
-│   │  /api/auth                │      │  /api/rooms               │      │   (Real-Time Engine)│  │
+│   │        Auth Module        │      │        Room Module        │      │   Real-Time Sync   │   │
+│   │  /api/auth                │      │  /api/rooms               │      │   (WebSockets)     │   │
 │   │                           │      │                           │      │                    │   │
-│   │  - register (bcrypt hash) │      │  - create (/create)       │      │  - join-room       │   │
-│   │  - login (JWT cookie)     │      │  - join (/join)           │      │  - video-play      │   │
-│   │  - logout (clear cookie)  │      │  - leave (/leave)         │      │  - video-pause     │   │
-│   │                           │      │  - get details (/:code)   │      │  - video-seek      │   │
+│   │  - register               │      │  - create (/create)       │      │  - join room       │   │
+│   │  - login                  │      │  - join (/join)           │      │  - sync play       │   │
+│   │  - logout                 │      │  - leave (/leave)         │      │  - sync pause      │   │
+│   │                           │      │  - get details (/:code)   │      │  - sync seek       │   │
 │   └─────────────┬─────────────┘      └─────────────┬─────────────┘      └─────────┬──────────┘   │
 │                 │                                  │                              │              │
 │                 └─────────────────┬────────────────┘                              │              │
 │                                   │                                               │              │
 │                         verifyToken Middleware                                    │              │
-│                       (Validates JWT from Cookie)                                 │              │
 └───────────────────────────────────┼───────────────────────────────────────────────┼──────────────┘
                                     │                                               │
                                     ▼                                               ▼
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                         MongoDB Database                                         │
+│                                            Database                                              │
 │       User Collection                              Room Collection                               │
-│       - name, email, password                      - roomCode, host, member[], currentVideo      │
+│       - user profiles & credentials                - roomCode, host, member[], video state       │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -78,9 +72,9 @@
 
 | Method | Endpoint | Description | Auth Required |
 |:---|:---|:---|:---:|
-| `POST` | `/api/auth/register` | Register a new user with name, email, password | ❌ |
-| `POST` | `/api/auth/login` | Login with email & password (sets HTTP-only cookie) | ❌ |
-| `POST` | `/api/auth/logout` | Clear auth token cookie and end session | ✅ |
+| `POST` | `/api/auth/register` | Register a new user | ❌ |
+| `POST` | `/api/auth/login` | Login user and create session | ❌ |
+| `POST` | `/api/auth/logout` | End current session | ✅ |
 
 ### Room Management (`/api/rooms`)
 
@@ -95,15 +89,11 @@
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v18 or higher)
-- [MongoDB](https://www.mongodb.com/) (Local instance or MongoDB Atlas)
-
 ### Installation
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-username/watchTogether.git
+   git clone https://github.com/iamshashankshekhr/watchTogether.git
    cd watchTogether
    ```
 
@@ -113,22 +103,9 @@
    npm install
    ```
 
-3. **Set up Environment Variables**:
-   Create a `.env` file in the `Backend` directory:
-   ```env
-   PORT=3000
-   MONGO_URI=mongodb://localhost:27017/watchtogether
-   JWT_SECRET=your_jwt_secret_key_here
-   NODE_ENV=development
-   ```
-
-4. **Run the server**:
+3. **Run the server**:
    ```bash
-   # Development mode with nodemon
    npm run dev
-
-   # Production mode
-   npm start
    ```
 
 ---
@@ -138,7 +115,7 @@
 ```
 Backend Core & Auth API : [████████████████████] 100% ✅
 Room Management REST    : [████████████████████] 100% ✅
-Socket.io Live Sync     : [░░░░░░░░░░░░░░░░░░░░]   0% ⏳
+Live Sync Engine        : [░░░░░░░░░░░░░░░░░░░░]   0% ⏳
 Frontend Interface      : [░░░░░░░░░░░░░░░░░░░░]   0% ⏳
 ```
 
@@ -146,17 +123,11 @@ Frontend Interface      : [░░░░░░░░░░░░░░░░░�
 
 ## 🗺️ Roadmap
 
-- [x] User registration, login, logout with secure JWT cookies
+- [x] User registration, login, logout
 - [x] Room creation with collision-free 6-digit code generation
 - [x] Room join, leave, and detail lookup endpoints
-- [ ] Socket.io setup with handshake cookie authentication
+- [ ] Real-time WebSocket connection setup
 - [ ] Real-time playback synchronization (`play`, `pause`, `seek`, `change-video`)
 - [ ] In-room live chat
-- [ ] Frontend setup (React + Tailwind / Vanilla CSS)
+- [ ] Frontend setup & UI
 - [ ] YouTube Iframe Player integration
-
----
-
-## 📚 Detailed Documentation
-
-For a comprehensive breakdown of schemas, implementation logic, and design decisions, check out [`PROJECT_DOCUMENTATION.md`](./PROJECT_DOCUMENTATION.md).

@@ -1,10 +1,13 @@
-# Backend
-backend/node_modules/
-backend/.env
+# Dependencies
+node_modules/
+**/node_modules/
 
-# Frontend
-frontend/node_modules/
-frontend/.env
+# Environment Variables
+.env
+**/.env
+.env.*
+!.env.example
 
-# Mac
+# OS Files
 .DS_Store
+Thumbs.db

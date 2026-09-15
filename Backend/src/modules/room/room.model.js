@@ -28,7 +28,6 @@ const roomSchema = new mongoose.Schema(
         currentVideo: {
             videoId: {
                 type: String,
-                required: true,
                 default: ""
             },
             title: {

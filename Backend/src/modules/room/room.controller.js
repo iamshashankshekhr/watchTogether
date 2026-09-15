@@ -1,5 +1,7 @@
 import roomModel from "./room.model.js";
 import { generateRoomCode } from "./room.utils.js";
+import { getIO } from "../socket/index.js";
+
 
 
 
@@ -130,13 +132,20 @@ export async function leaveRoom(req, res) {
         const isHost = room.host.toString() === userId.toString();
 
         if (isHost) {
-            // Host leaving: close the room for everyone
-            room.isActive = false;
-            room.member = [];
-            await room.save();
+            // Host leaving: permanently delete the room from the database
+            await roomModel.findByIdAndDelete(room._id);
+
+            // Notify all members still connected via socket that the room is gone
+            try {
+                getIO().to(roomCode).emit("room:closed", {
+                    message: "The host has ended the room."
+                });
+            } catch (_) {
+                // Socket server may not be initialized in test environments — safe to ignore
+            }
 
             return res.status(200).json({
-                message: "Room closed. Host has left the room.",
+                message: "Room deleted. Host has left and the room has been closed.",
             });
         }
 

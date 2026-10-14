@@ -1,0 +1,40 @@
+/* Cinema Amber & Obsidian Design Tokens */
+:root {
+  /* Backgrounds */
+  --bg-base: #0b0b0e;
+  --bg-surface: #16161d;
+  --bg-surface-elevated: #1f1f28;
+  --bg-surface-glass: rgba(22, 22, 29, 0.7);
+  --bg-surface-input: #121217;
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-glass: rgba(255, 255, 255, 0.12);
+  --border-amber: rgba(245, 158, 11, 0.3);
+  --border-amber-glow: rgba(245, 158, 11, 0.6);
+
+  /* Accents */
+  --accent-amber: #f59e0b;
+  --accent-amber-hover: #d97706;
+  --accent-bronze: #ea580c;
+  --accent-gold-gradient: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  --accent-amber-glow: 0 0 24px rgba(245, 158, 11, 0.35);
+
+  /* Text */
+  --text-primary: #faf8f5;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+  --text-accent: #fbbf24;
+
+  /* Status Colors */
+  --status-online: #10b981;
+  --status-danger: #ef4444;
+
+  /* Radius & Shadows */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 20px rgba(245, 158, 11, 0.25);
+}

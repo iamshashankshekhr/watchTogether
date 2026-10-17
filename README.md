@@ -69,91 +69,73 @@
 
 ---
 
-## 🔄 End-to-End System Workflow
+## 🗺️ User Journey & Application Flow
 
-WatchTogether operates through five distinct sequential phases, combining RESTful authentication/room orchestration with low-latency bidirectional WebSockets:
+This visual flowchart illustrates the complete user experience from landing to the synchronized watch room, including mode selection (`Music` vs `YouTube [Coming Soon]`):
 
 ```mermaid
-sequenceDiagram
-    autonumber
-    actor Host as 👑 Host User
-    actor Guest as 👤 Participant / Guest
-    participant FE as 💻 React Frontend
-    participant API as 🛡️ Express REST API
-    participant WS as ⚡ Socket.io Gateway
-    participant DB as 🗄️ MongoDB
+flowchart TD
+    %% Global Nodes & Entry
+    Start(["🚀 User Lands on WatchTogether"]) --> AuthDecision{"How do you want to enter?"}
 
-    Note over Host, DB: Phase 1: Authentication & Room Creation
-    Host->>FE: Enters credentials or clicks "Guest Login"
-    FE->>API: POST /api/auth/login (or /api/auth/guest)
-    API->>DB: Verify credentials / create guest record
-    API-->>FE: Set HTTP-only JWT Cookie
-    Host->>FE: Clicks "Create Room"
-    FE->>API: POST /api/rooms/create
-    API->>DB: Generate 6-digit code & save room (Host assigned)
-    API-->>FE: Return room details { roomCode: "A1B2C3" }
-    FE->>Host: Display room & shareable invite code
+    %% Authentication Branch
+    AuthDecision -->|"Have an account"| Login["🔑 Login / Register<br/><i>(Email & Password)</i>"]
+    AuthDecision -->|"Instant 1-Click"| Guest["⚡ Continue as Guest<br/><i>(No registration needed)</i>"]
 
-    Note over Guest, DB: Phase 2: Joining the Room
-    Guest->>FE: Logs in & enters 6-digit roomCode
-    FE->>API: POST /api/rooms/join { roomCode: "A1B2C3" }
-    API->>DB: Add guest to members[] array
-    API-->>FE: Join confirmed
+    Login --> ModeSelect{"🎬 Choose Media Experience"}
+    Guest --> ModeSelect
 
-    Note over Host, DB: Phase 3: WebSocket Handshake & Catch-Up Sync
-    FE->>WS: Connect WebSocket (with JWT Cookie)
-    WS->>WS: Authenticate user in socketMiddleware
-    FE->>WS: emit("room:join", { roomCode })
-    WS-->>FE: broadcast to room ("room:user_joined")
-    FE->>WS: emit("sync:request", { roomCode }) (New member catch-up)
-    WS-->>Host: emit("sync:request", { requesterId })
-    Host->>WS: emit("sync:response", { requesterId, currentTime, playing })
-    WS-->>Guest: emit("sync:init", { currentTime, playing })
-    Note over Guest: YouTube player jumps to Host's exact second!
+    %% Media Mode Selection
+    ModeSelect -->|"Option 1: YouTube"| YT["🎥 YouTube Watch Party<br/><b>[ ⏳ COMING SOON ]</b>"]
+    style YT fill:#ff4d4d,stroke:#b30000,stroke-width:2px,color:#ffffff,stroke-dasharray: 5 5
 
-    Note over Host, DB: Phase 4: Synchronized Video Playback & Chat
-    Host->>FE: Pauses or seeks YouTube video (at 01:24)
-    FE->>WS: emit("video:pause", { roomCode, currentTime: 84 })
-    WS-->>Guest: emit("video:pause", { currentTime: 84 })
-    Note over Guest: Guest player pauses automatically at 01:24
+    ModeSelect -->|"Option 2: Music (Active)"| MusicLobby["🎵 Music Sync Lobby"]
+    style MusicLobby fill:#4caf50,stroke:#2e7d32,stroke-width:2px,color:#ffffff
 
-    Guest->>FE: Types message in chat box
-    FE->>WS: emit("chat:send", { roomCode, message: "Awesome scene!" })
-    WS->>WS: Check guest permissions
-    WS-->>Host: emit("chat:message", { name, message, timestamp })
-    WS-->>Guest: emit("chat:message", { name, message, timestamp })
+    %% Lobby Actions
+    MusicLobby --> ActionDecision{"What would you like to do?"}
 
-    Note over Host, DB: Phase 5: Room Teardown & Graceful Exit
-    Host->>FE: Leaves room
-    FE->>API: POST /api/rooms/leave
-    API->>DB: Detects Host departed -> Delete / disband room
-    WS-->>Guest: Notify room disbanded -> Redirect to dashboard
+    %% Path A: Create Room (Host)
+    ActionDecision -->|"👑 Host a Session"| CreateRoom["Create Room<br/><i>Auto-generates unique 6-digit code</i>"]
+    CreateRoom --> HostRoom["🏠 Host enters Private Room<br/><b>Room Code: e.g. 748-291</b><br/><i>Shares code with friends</i>"]
+
+    %% Path B: Join Room (Guest)
+    ActionDecision -->|"👥 Join Friends"| JoinInput["Join Room<br/><i>Enter friend's 6-digit room code</i>"]
+    JoinInput --> ValidateCode{"Valid Code?"}
+    ValidateCode -->|"❌ Invalid / Expired"| ErrorToast["Show Error Toast<br/><i>'Room not found'</i>"]
+    ErrorToast --> JoinInput
+    ValidateCode -->|"✅ Code Verified"| GuestRoom["🚪 Guest enters Room"]
+
+    %% Inside the Room Experience
+    HostRoom --> SyncRoom
+    GuestRoom --> SyncRoom
+
+    subgraph SyncRoom ["🎧 Inside the Synchronized Room"]
+        direction TB
+        Player["▶️ Real-Time Music Player<br/><i>(Play, Pause, Seek & Next Track synchronized for all)</i>"]
+        Chat["💬 Live Room Chat<br/><i>(Instant messaging & reactions)</i>"]
+        Members["👥 Active Member List<br/><i>(Host badge & online participants)</i>"]
+        CatchUp["⚡ Auto-Sync for Late Joiners<br/><i>(New guest jumps directly to current playing second)</i>"]
+    end
+
+    %% Exit Flows
+    SyncRoom --> ExitDecision{"Member leaves room"}
+    ExitDecision -->|"👤 Guest leaves"| GuestLeave["User removed from room<br/><i>Other members keep listening</i>"]
+    ExitDecision -->|"👑 Host leaves"| HostLeave["Room Auto-Closes & Disbands<br/><i>All members redirected to lobby</i>"]
 ```
 
-### Detailed Step-by-Step Breakdown
+---
 
-#### 1️⃣ Step 1: Authentication (Registered or Guest)
-* **Registered Users**: Submit credentials to `POST /api/auth/register` or `POST /api/auth/login`. Passwords are encrypted using `bcrypt`.
-* **Guest Users**: Click "Continue as Guest" via `POST /api/auth/guest` without entering an email or password.
-* **Token Session**: Both options issue a signed JSON Web Token (JWT) secured in an `httpOnly`, `sameSite` cookie.
+### 📱 User Flow Breakdown (Step-by-Step)
 
-#### 2️⃣ Step 2: Room Creation & Membership
-* **Creating a Room**: The host clicks "Create Room" (`POST /api/rooms/create`). The server generates a unique, cryptographic 6-digit room code, sets the caller as the `host`, initializes the video state, and stores it in MongoDB.
-* **Joining a Room**: Friends receive the 6-digit code and click "Join Room" (`POST /api/rooms/join`). The backend validates the code and pushes the user into the `members` array.
-
-#### 3️⃣ Step 3: WebSocket Connection & Late-Joiner Catch-Up
-* **Handshake Authentication**: The React client establishes a connection to Socket.io. The server's `socketMiddleware` validates the JWT cookie before granting connection access.
-* **Room Subscription**: The client emits `room:join` with `{ roomCode }`. The socket enters the Socket.io room channel and notifies other members via `room:user_joined`.
-* **State Catch-up**: A late-joining user emits `sync:request`. The server asks an active member for their playback timestamp (`sync:response`), which is routed via `sync:init` directly to the new user so their player jumps to the exact second.
-
-#### 4️⃣ Step 4: Real-Time Playback Synchronization & Chat
-* **Playback Controls**: When any participant triggers play, pause, or seek on the embedded YouTube iframe, the client emits `video:play`, `video:pause`, or `video:seek` with the current time. The server broadcasts this to all other room members without lag.
-* **Video Change**: When a user inputs a new YouTube URL/ID, `video:change` persists the new video ID to MongoDB and notifies everyone in the room to load the new video.
-* **In-Room Chat**: Members exchange live messages using `chat:send` and receive them through `chat:message`. Guest users are restricted from sending messages if required.
-
-#### 5️⃣ Step 5: Graceful Leave & Teardown
-* **Participant Leave**: If a regular member leaves or disconnects, `room:user_left` notifies the remaining participants, and `POST /api/rooms/leave` removes them from the database.
-* **Host Departure**: If the room host leaves, the backend automatically closes the room and disbands all active connections, redirecting remaining participants to the dashboard.
+| Step | User Action | System Process | What Happens Next |
+| :--- | :--- | :--- | :--- |
+| **1. Access** | User visits site | Choose between **Login/Register** or **1-Click Guest** | Authenticated via secure cookie session |
+| **2. Mode Selection** | User picks media type | **YouTube**: Displays `[ Coming Soon 🚀 ]`<br/>**Music**: Proceeds to Lobby | Directs user into active Music experience |
+| **3. Lobby Choice** | User decides role | **Option A (Host)**: Clicks *Create Room* (creates 6-digit code)<br/>**Option B (Guest)**: Enters friend's 6-digit code | Both users route to `/room/:roomCode` |
+| **4. In-Room Sync** | Host hits Play/Pause/Seek | WebSocket broadcasts timestamps in $<50$ms | Everyone's music player reacts in exact unison |
+| **5. Live Chat** | Members type messages | Validates message & broadcasts via Socket.io | Appears immediately in real-time chat box |
+| **6. Room Exit** | User leaves session | **Guest exit**: Room stays active<br/>**Host exit**: Room disbands safely | Clean session teardown |
 
 ---
 

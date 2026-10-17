@@ -4,7 +4,7 @@
 
 **Watch YouTube videos in perfect real-time sync with your friends, wherever they are.**
 
-[Features](#-features) • [Architecture](#-architecture) • [Project Structure](#-project-structure) • [API Reference](#-api-reference) • [Socket Events](#-real-time-socket-events) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
+[Features](#-features) • [Architecture](#-architecture) • [System Workflow](#-end-to-end-system-workflow) • [Project Structure](#-project-structure) • [API Reference](#-api-reference) • [Socket Events](#-real-time-socket-events) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -48,10 +48,10 @@
 │   │        Auth Module        │      │        Room Module        │      │   Real-Time Sync   │   │
 │   │  /api/auth                │      │  /api/rooms               │      │   (Socket.io)      │   │
 │   │                           │      │                           │      │                    │   │
-│   │  - register               │      │  - create (/create)       │      │  - video-play      │   │
-│   │  - login                  │      │  - join (/join)           │      │  - video-pause     │   │
-│   │  - guest (/guest)         │      │  - leave (/leave)         │      │  - video-seek      │   │
-│   │  - logout                 │      │  - get details (/:code)   │      │  - room chat       │   │
+│   │  - register               │      │  - create (/create)       │      │  - video:play      │   │
+│   │  - login                  │      │  - join (/join)           │      │  - video:pause     │   │
+│   │  - guest (/guest)         │      │  - leave (/leave)         │      │  - video:seek      │   │
+│   │  - logout                 │      │  - get details (/:code)   │      │  - chat:send       │   │
 │   └─────────────┬─────────────┘      └─────────────┬─────────────┘      └─────────┬──────────┘   │
 │                 │                                  │                              │              │
 │                 └─────────────────┬────────────────┘                              │              │
@@ -66,6 +66,94 @@
 │       - user credentials & guest flags             - roomCode, host, members[], video state      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+---
+
+## 🔄 End-to-End System Workflow
+
+WatchTogether operates through five distinct sequential phases, combining RESTful authentication/room orchestration with low-latency bidirectional WebSockets:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Host as 👑 Host User
+    actor Guest as 👤 Participant / Guest
+    participant FE as 💻 React Frontend
+    participant API as 🛡️ Express REST API
+    participant WS as ⚡ Socket.io Gateway
+    participant DB as 🗄️ MongoDB
+
+    Note over Host, DB: Phase 1: Authentication & Room Creation
+    Host->>FE: Enters credentials or clicks "Guest Login"
+    FE->>API: POST /api/auth/login (or /api/auth/guest)
+    API->>DB: Verify credentials / create guest record
+    API-->>FE: Set HTTP-only JWT Cookie
+    Host->>FE: Clicks "Create Room"
+    FE->>API: POST /api/rooms/create
+    API->>DB: Generate 6-digit code & save room (Host assigned)
+    API-->>FE: Return room details { roomCode: "A1B2C3" }
+    FE->>Host: Display room & shareable invite code
+
+    Note over Guest, DB: Phase 2: Joining the Room
+    Guest->>FE: Logs in & enters 6-digit roomCode
+    FE->>API: POST /api/rooms/join { roomCode: "A1B2C3" }
+    API->>DB: Add guest to members[] array
+    API-->>FE: Join confirmed
+
+    Note over Host, DB: Phase 3: WebSocket Handshake & Catch-Up Sync
+    FE->>WS: Connect WebSocket (with JWT Cookie)
+    WS->>WS: Authenticate user in socketMiddleware
+    FE->>WS: emit("room:join", { roomCode })
+    WS-->>FE: broadcast to room ("room:user_joined")
+    FE->>WS: emit("sync:request", { roomCode }) (New member catch-up)
+    WS-->>Host: emit("sync:request", { requesterId })
+    Host->>WS: emit("sync:response", { requesterId, currentTime, playing })
+    WS-->>Guest: emit("sync:init", { currentTime, playing })
+    Note over Guest: YouTube player jumps to Host's exact second!
+
+    Note over Host, DB: Phase 4: Synchronized Video Playback & Chat
+    Host->>FE: Pauses or seeks YouTube video (at 01:24)
+    FE->>WS: emit("video:pause", { roomCode, currentTime: 84 })
+    WS-->>Guest: emit("video:pause", { currentTime: 84 })
+    Note over Guest: Guest player pauses automatically at 01:24
+
+    Guest->>FE: Types message in chat box
+    FE->>WS: emit("chat:send", { roomCode, message: "Awesome scene!" })
+    WS->>WS: Check guest permissions
+    WS-->>Host: emit("chat:message", { name, message, timestamp })
+    WS-->>Guest: emit("chat:message", { name, message, timestamp })
+
+    Note over Host, DB: Phase 5: Room Teardown & Graceful Exit
+    Host->>FE: Leaves room
+    FE->>API: POST /api/rooms/leave
+    API->>DB: Detects Host departed -> Delete / disband room
+    WS-->>Guest: Notify room disbanded -> Redirect to dashboard
+```
+
+### Detailed Step-by-Step Breakdown
+
+#### 1️⃣ Step 1: Authentication (Registered or Guest)
+* **Registered Users**: Submit credentials to `POST /api/auth/register` or `POST /api/auth/login`. Passwords are encrypted using `bcrypt`.
+* **Guest Users**: Click "Continue as Guest" via `POST /api/auth/guest` without entering an email or password.
+* **Token Session**: Both options issue a signed JSON Web Token (JWT) secured in an `httpOnly`, `sameSite` cookie.
+
+#### 2️⃣ Step 2: Room Creation & Membership
+* **Creating a Room**: The host clicks "Create Room" (`POST /api/rooms/create`). The server generates a unique, cryptographic 6-digit room code, sets the caller as the `host`, initializes the video state, and stores it in MongoDB.
+* **Joining a Room**: Friends receive the 6-digit code and click "Join Room" (`POST /api/rooms/join`). The backend validates the code and pushes the user into the `members` array.
+
+#### 3️⃣ Step 3: WebSocket Connection & Late-Joiner Catch-Up
+* **Handshake Authentication**: The React client establishes a connection to Socket.io. The server's `socketMiddleware` validates the JWT cookie before granting connection access.
+* **Room Subscription**: The client emits `room:join` with `{ roomCode }`. The socket enters the Socket.io room channel and notifies other members via `room:user_joined`.
+* **State Catch-up**: A late-joining user emits `sync:request`. The server asks an active member for their playback timestamp (`sync:response`), which is routed via `sync:init` directly to the new user so their player jumps to the exact second.
+
+#### 4️⃣ Step 4: Real-Time Playback Synchronization & Chat
+* **Playback Controls**: When any participant triggers play, pause, or seek on the embedded YouTube iframe, the client emits `video:play`, `video:pause`, or `video:seek` with the current time. The server broadcasts this to all other room members without lag.
+* **Video Change**: When a user inputs a new YouTube URL/ID, `video:change` persists the new video ID to MongoDB and notifies everyone in the room to load the new video.
+* **In-Room Chat**: Members exchange live messages using `chat:send` and receive them through `chat:message`. Guest users are restricted from sending messages if required.
+
+#### 5️⃣ Step 5: Graceful Leave & Teardown
+* **Participant Leave**: If a regular member leaves or disconnects, `room:user_left` notifies the remaining participants, and `POST /api/rooms/leave` removes them from the database.
+* **Host Departure**: If the room host leaves, the backend automatically closes the room and disbands all active connections, redirecting remaining participants to the dashboard.
 
 ---
 
@@ -122,17 +210,23 @@ watchTogether/
 
 ## ⚡ Real-Time Socket Events
 
-Socket connections require authenticated cookies validated by middleware during handshake:
+Socket connections require authenticated cookies validated by `socketMiddleware` during handshake:
 
 | Event | Direction | Payload | Description |
 |:---|:---|:---|:---|
-| `join-room` | Client $\rightarrow$ Server | `{ roomCode }` | Join the socket room channel |
-| `video-play` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback start |
-| `video-pause` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback pause |
-| `video-seek` | Client $\leftrightarrow$ Server | `{ roomCode, targetTime }` | Synchronize player scrubber position |
-| `change-video` | Client $\leftrightarrow$ Server | `{ roomCode, videoId }` | Switch video source for all members |
-| `send-message` | Client $\rightarrow$ Server | `{ roomCode, message }` | Send a chat message |
-| `receive-message` | Server $\rightarrow$ Client | `{ sender, message, timestamp }` | Broadcast message to room |
+| `room:join` | Client $\rightarrow$ Server | `{ roomCode }` | Join the socket room channel |
+| `room:leave` | Client $\rightarrow$ Server | `{ roomCode }` | Leave the socket room channel |
+| `room:user_joined` | Server $\rightarrow$ Room | `{ user, socketId }` | Broadcast that a new user joined |
+| `room:user_left` | Server $\rightarrow$ Room | `{ userId, socketId }` | Broadcast that a user departed |
+| `video:play` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback start to others |
+| `video:pause` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback pause to others |
+| `video:seek` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Synchronize player timestamp |
+| `video:change` | Client $\leftrightarrow$ Server | `{ roomCode, videoId, title }` | Update MongoDB & change video for all |
+| `sync:request` | Client $\rightarrow$ Server | `{ roomCode }` | Late joiner requests current room timestamp |
+| `sync:response` | Member $\rightarrow$ Server | `{ requesterId, currentTime, playing }` | Active member shares current timestamp |
+| `sync:init` | Server $\rightarrow$ Client | `{ currentTime, playing }` | Direct playback initialization to late joiner |
+| `chat:send` | Client $\rightarrow$ Server | `{ roomCode, message }` | Send chat message (guest restrictions check) |
+| `chat:message` | Server $\rightarrow$ Room | `{ userId, name, message, timestamp }` | Broadcast chat message to all members |
 
 ---
 

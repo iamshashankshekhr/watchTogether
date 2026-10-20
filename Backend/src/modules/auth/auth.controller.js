@@ -137,22 +137,24 @@ export async function logout(req, res) {
 }
 
 export async function guestLogin(req, res) {
+    console.log("guest")
     try {
         // Generate random num for Guest_
         const randomDigit = Math.floor(1000 + Math.random() * 9000);
         const guestUsername = `Guest_${randomDigit}`;
-
+        
         // Set expiration time for 20 minutes
         const twentyMinutes = 20 * 60 * 1000;
         const expiresAtDate = new Date(Date.now() + twentyMinutes);
-
+        
         // Save guest user profile
         const guestUser = await userModel.create({
             name: guestUsername,
+            email: `${guestUsername.toLowerCase()}_${Date.now()}@guest.local`,
             isGuest: true,
             guestExpiresAt: expiresAtDate
         });
-
+        
         const token = jwt.sign(
             {
                 id: guestUser._id,
@@ -186,12 +188,12 @@ export async function guestLogin(req, res) {
 
 
     } catch (error) {
+        console.error("GUEST ERROR DETAILS:", error);
         return res.status(500).json({
       success: false,
       message: 'Guest login failed',
       error: error.message
     });
-        
-}
+    }
 
 }

@@ -110,7 +110,7 @@ const LoginForm = () => {
                 className="btn btn-secondary" 
                 disabled={isSubmitting}
             >
-                ⚡ Instant Guest Access
+                Login as a Guest
             </button>
 
             {/* Sign up redirect text */}

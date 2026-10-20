@@ -1,15 +1,23 @@
-import { useState } from 'react'
-
-
-// import './App.css'
+import { BrowserRouter } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import LoginForm from './features/auth/component/LoginForm';
 
 function App() {
-  const [count, setCount] = useState(0)
-
   return (
-   <>
-   </>
-  )
+    <BrowserRouter>
+      <AuthProvider>
+        <main style={{ 
+          minHeight: '100vh', 
+          display: 'flex', 
+          alignItems: 'center', 
+          justifyContent: 'center', 
+          padding: '20px' 
+        }}>
+          <LoginForm />
+        </main>
+      </AuthProvider>
+    </BrowserRouter>
+  );
 }
 
-export default App
+export default App;

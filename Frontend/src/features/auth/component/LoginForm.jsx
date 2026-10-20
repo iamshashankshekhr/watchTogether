@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
-import { loginUser } from "../services/authService";
+import { loginUser, guestLogin } from "../services/authService";
 
 const LoginForm = () => {
     const navigate = useNavigate();
@@ -13,19 +13,30 @@ const LoginForm = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async (e) => {
-        e.preventDefault(); // Browser reload rokne ke liye
-        setError(''); // Purane errors clear karne ke liye
-        setIsSubmitting(true); // Button disable karne ke liye
+        e.preventDefault();
+        setError('');
+        setIsSubmitting(true);
 
         try {
             const data = await loginUser({ email, password });
-
             login(data.user);
-
-            // User ko Home page ("/") pe bhej do
             navigate('/');
         } catch (err) {
             setError(err.response?.data?.message || "Login failed");
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleGuestLogin = async () => {
+        setIsSubmitting(true);
+        setError('');
+        try {
+            const data = await guestLogin();
+            login(data.user);
+            navigate('/');
+        } catch (err) {
+            setError(err.response?.data?.message || "Guest login failed");
         } finally {
             setIsSubmitting(false);
         }
@@ -36,11 +47,11 @@ const LoginForm = () => {
             
             {/* Title */}
             <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-                <h2 className="text-gradient" style={{ fontSize: '1.8rem', marginBottom: '6px' }}>Welcome Back</h2>
+                <h2 className="text-gradient" style={{ fontSize: '1.8rem', marginBottom: '6px' }}>Welcome</h2>
                 <p className="text-muted" style={{ fontSize: '0.9rem' }}>Enter your details to join your friends</p>
             </div>
 
-            {/* Agar error aaye toh red message */}
+            {/* Error Message */}
             {error && (
                 <div style={{ 
                     padding: '10px 14px', 
@@ -84,6 +95,31 @@ const LoginForm = () => {
             <button type="submit" className="btn btn-neon" disabled={isSubmitting} style={{ marginTop: '8px' }}>
                 {isSubmitting ? "Logging in..." : "Log In"}
             </button>
+
+            {/* Divider */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0' }}>
+                <div style={{ flex: 1, height: '1px', background: 'var(--border-subtle)' }} />
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>OR</span>
+                <div style={{ flex: 1, height: '1px', background: 'var(--border-subtle)' }} />
+            </div>
+
+            {/* Guest Login Button */}
+            <button 
+                type="button" 
+                onClick={handleGuestLogin} 
+                className="btn btn-secondary" 
+                disabled={isSubmitting}
+            >
+                ⚡ Instant Guest Access
+            </button>
+
+            {/* Sign up redirect text */}
+            <p style={{ textAlign: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                Don't have an account?{' '}
+                <Link to="/register" style={{ color: 'var(--neon-cyan)', textDecoration: 'none', fontWeight: 600 }}>
+                    Sign up
+                </Link>
+            </p>
 
         </form>
     );

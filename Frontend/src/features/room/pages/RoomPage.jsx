@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getRoomDetails, leaveRoom } from "../services/roomService";
+import { getRoomDetails, leaveRoom } from "../services/RoomService";
 import { useAuth } from "../../../context/AuthContext";
+import usePing from "../hooks/usePing";
 
 // Modular Components
 import RoomSidebar from "../components/RoomSidebar";
@@ -21,8 +22,8 @@ export const RoomPage = () => {
     const [loading, setLoading] = useState(true);
     const [permission, setPermission] = useState("admins");
 
-    // Real-time Ping (Tu is hook pe kaam karega!)
-    const [ping, setPing] = useState(null);
+    // Real-time Ping Hook
+    const ping = usePing();
 
     // Audio Playback States (No fake tracks!)
     const [tracks, setTracks] = useState([]);
@@ -85,6 +86,29 @@ export const RoomPage = () => {
     const handleAddTrack = (newTrack) => {
         setTracks((prev) => [...prev, newTrack]);
     };
+
+    const handlePlayNow = (track) => {
+        setTracks((prev) => {
+            const existingIdx = prev.findIndex((t) => t.id === track.id);
+            if (existingIdx !== -1) {
+                setCurrentTrackIndex(existingIdx);
+                setIsPlaying(true);
+                return prev;
+            } else {
+                const updated = [...prev, track];
+                setCurrentTrackIndex(updated.length - 1);
+                setIsPlaying(true);
+                return updated;
+            }
+        });
+    };
+
+    // Auto-play when currentTrack or track index changes while isPlaying is active
+    useEffect(() => {
+        if (audioRef.current && currentTrack && isPlaying) {
+            audioRef.current.play().catch(console.error);
+        }
+    }, [currentTrackIndex, tracks]);
 
     const handleSendMessage = (text) => {
         setMessages((prev) => [
@@ -177,6 +201,7 @@ export const RoomPage = () => {
                     isPlaying={isPlaying}
                     onSelectTrack={(idx) => { setCurrentTrackIndex(idx); setIsPlaying(true); }}
                     onAddTrack={handleAddTrack}
+                    onPlayNow={handlePlayNow}
                 />
 
                 {/* Column 3: Right Live Chat */}

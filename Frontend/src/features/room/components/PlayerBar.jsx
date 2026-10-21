@@ -30,12 +30,25 @@ const PlayerBar = ({
         }}>
             
             {/* Left: Current Track Details */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
-                <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {currentTrack ? currentTrack.title : "No track playing"}
-                </div>
-                <div style={{ fontSize: "0.75rem", color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {currentTrack ? currentTrack.artist : "Select audio from queue"}
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                {currentTrack?.image ? (
+                    <img 
+                        src={currentTrack.image} 
+                        alt={currentTrack.title} 
+                        style={{ width: "42px", height: "42px", borderRadius: "6px", objectFit: "cover", flexShrink: 0 }}
+                    />
+                ) : (
+                    <div style={{ width: "42px", height: "42px", borderRadius: "6px", background: "#181b24", display: "flex", alignItems: "center", justifyContent: "center", color: "#6b7280", fontSize: "0.7rem", flexShrink: 0 }}>
+                        TRACK
+                    </div>
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0, overflow: "hidden" }}>
+                    <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {currentTrack ? currentTrack.title : "No track playing"}
+                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "#6b7280", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {currentTrack ? currentTrack.artist : "Search and play a song"}
+                    </div>
                 </div>
             </div>
 

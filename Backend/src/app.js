@@ -2,6 +2,7 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import authRouter from "./modules/auth/auth.routes.js";
 import roomRouter from "./modules/room/room.routes.js";
+import musicRouter from "./modules/music/music.routes.js";
 import cors from "cors"
 const app = express();
 
@@ -29,7 +30,11 @@ app.use(cookieParser());
 app.get('/' , (req , res)=>{
     res.send({message : "The Backend is alive 1.0.0"})
 })
+app.get('/api/ping', (req, res) => {
+    res.json({ ok: true, timestamp: Date.now() });
+})
 app.use("/api/auth", authRouter);
 app.use("/api/rooms", roomRouter);
+app.use("/api/music", musicRouter);
 
 export default app;

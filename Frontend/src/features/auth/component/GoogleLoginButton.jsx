@@ -9,7 +9,7 @@ const GoogleLoginButton = ({ onError }) => {
     const [loading, setLoading] = useState(false);
     const googleBtnRef = useRef(null);
 
-    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "644119673585-tr360vfol0339ufgsm68cdvuagdo0dii.apps.googleusercontent.com";
 
     useEffect(() => {
         if (!googleClientId) return;

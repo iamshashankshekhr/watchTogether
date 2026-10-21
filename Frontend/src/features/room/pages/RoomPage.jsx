@@ -1,8 +1,9 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getRoomDetails, leaveRoom } from "../services/RoomService";
 import { useAuth } from "../../../context/AuthContext";
 import usePing from "../hooks/usePing";
+import useRoomSocket from "../hooks/useRoomSocket";
 
 // Modular Components
 import RoomSidebar from "../components/RoomSidebar";
@@ -25,16 +26,13 @@ export const RoomPage = () => {
     // Real-time Ping Hook
     const ping = usePing();
 
-    // Audio Playback States (No fake tracks!)
+    // Audio Playback States
     const [tracks, setTracks] = useState([]);
     const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [volume, setVolume] = useState(0.8);
-
-    // Live Chat State
-    const [messages, setMessages] = useState([]);
 
     // 1. Fetch Room Data
     useEffect(() => {
@@ -55,15 +53,110 @@ export const RoomPage = () => {
         }
     }, [roomCode]);
 
-    // Audio Handlers
+    // Socket Synchronized Callbacks
+    const handleSyncPlay = useCallback(({ track, currentTime: syncTime }) => {
+        if (track) {
+            setTracks((prev) => {
+                const idx = prev.findIndex((t) => t.id === track.id);
+                if (idx !== -1) {
+                    setCurrentTrackIndex(idx);
+                    return prev;
+                }
+                const updated = [...prev, track];
+                setCurrentTrackIndex(updated.length - 1);
+                return updated;
+            });
+        }
+        if (audioRef.current) {
+            if (Math.abs((audioRef.current.currentTime || 0) - (syncTime || 0)) > 1.5) {
+                audioRef.current.currentTime = syncTime || 0;
+            }
+            audioRef.current.play().catch(console.error);
+        }
+        setIsPlaying(true);
+    }, []);
+
+    const handleSyncPause = useCallback(({ currentTime: syncTime }) => {
+        if (audioRef.current) {
+            audioRef.current.pause();
+            if (typeof syncTime === "number") {
+                audioRef.current.currentTime = syncTime;
+            }
+        }
+        setIsPlaying(false);
+    }, []);
+
+    const handleSyncSeek = useCallback(({ currentTime: syncTime }) => {
+        if (audioRef.current && typeof syncTime === "number") {
+            audioRef.current.currentTime = syncTime;
+            setCurrentTime(syncTime);
+        }
+    }, []);
+
+    const handleSyncTrackChange = useCallback(({ trackIndex, track }) => {
+        if (track) {
+            setTracks((prev) => {
+                const idx = prev.findIndex((t) => t.id === track.id);
+                if (idx !== -1) {
+                    setCurrentTrackIndex(idx);
+                    return prev;
+                }
+                const updated = [...prev, track];
+                setCurrentTrackIndex(updated.length - 1);
+                return updated;
+            });
+        } else if (typeof trackIndex === "number") {
+            setCurrentTrackIndex(trackIndex);
+        }
+        setIsPlaying(true);
+    }, []);
+
+    const handleSyncAddTrack = useCallback(({ track }) => {
+        if (!track) return;
+        setTracks((prev) => {
+            if (prev.some((t) => t.id === track.id)) return prev;
+            return [...prev, track];
+        });
+    }, []);
+
+    const handleRoomClosed = useCallback((data) => {
+        alert(data?.message || "Room has been closed.");
+        navigate("/");
+    }, [navigate]);
+
+    // Connect Socket Hook
+    const {
+        messages,
+        sendMessage,
+        emitPlay,
+        emitPause,
+        emitSeek,
+        emitTrackChange,
+        emitAddTrack
+    } = useRoomSocket({
+        roomCode,
+        user,
+        onSyncPlay: handleSyncPlay,
+        onSyncPause: handleSyncPause,
+        onSyncSeek: handleSyncSeek,
+        onSyncTrackChange: handleSyncTrackChange,
+        onSyncAddTrack: handleSyncAddTrack,
+        onRoomClosed: handleRoomClosed
+    });
+
+    const currentTrack = tracks[currentTrackIndex] || null;
+
+    // Audio Handlers (with broadcast sync)
     const togglePlay = () => {
         if (!audioRef.current || tracks.length === 0) return;
         if (isPlaying) {
             audioRef.current.pause();
             setIsPlaying(false);
+            emitPause(audioRef.current.currentTime || 0);
         } else {
             audioRef.current.play().catch(console.error);
             setIsPlaying(true);
+            emitPlay(currentTrack, audioRef.current.currentTime || 0);
         }
     };
 
@@ -72,6 +165,7 @@ export const RoomPage = () => {
         if (audioRef.current) {
             audioRef.current.currentTime = newTime;
             setCurrentTime(newTime);
+            emitSeek(newTime);
         }
     };
 
@@ -85,6 +179,7 @@ export const RoomPage = () => {
 
     const handleAddTrack = (newTrack) => {
         setTracks((prev) => [...prev, newTrack]);
+        emitAddTrack(newTrack);
     };
 
     const handlePlayNow = (track) => {
@@ -93,14 +188,42 @@ export const RoomPage = () => {
             if (existingIdx !== -1) {
                 setCurrentTrackIndex(existingIdx);
                 setIsPlaying(true);
+                emitTrackChange(existingIdx, track);
+                emitPlay(track, 0);
                 return prev;
             } else {
                 const updated = [...prev, track];
-                setCurrentTrackIndex(updated.length - 1);
+                const newIdx = updated.length - 1;
+                setCurrentTrackIndex(newIdx);
                 setIsPlaying(true);
+                emitAddTrack(track);
+                emitTrackChange(newIdx, track);
+                emitPlay(track, 0);
                 return updated;
             }
         });
+    };
+
+    const handlePrev = () => {
+        if (tracks.length === 0) return;
+        const newIdx = currentTrackIndex > 0 ? currentTrackIndex - 1 : tracks.length - 1;
+        setCurrentTrackIndex(newIdx);
+        setIsPlaying(true);
+        if (tracks[newIdx]) {
+            emitTrackChange(newIdx, tracks[newIdx]);
+            emitPlay(tracks[newIdx], 0);
+        }
+    };
+
+    const handleNext = () => {
+        if (tracks.length === 0) return;
+        const newIdx = currentTrackIndex < tracks.length - 1 ? currentTrackIndex + 1 : 0;
+        setCurrentTrackIndex(newIdx);
+        setIsPlaying(true);
+        if (tracks[newIdx]) {
+            emitTrackChange(newIdx, tracks[newIdx]);
+            emitPlay(tracks[newIdx], 0);
+        }
     };
 
     // Auto-play when currentTrack or track index changes while isPlaying is active
@@ -109,20 +232,6 @@ export const RoomPage = () => {
             audioRef.current.play().catch(console.error);
         }
     }, [currentTrackIndex, tracks]);
-
-    const handleSendMessage = (text) => {
-        setMessages((prev) => [
-            ...prev,
-            { 
-                id: Date.now(), 
-                sender: user?.name || "You", 
-                text, 
-                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
-            }
-        ]);
-    };
-
-    const currentTrack = tracks[currentTrackIndex] || null;
 
     if (loading) {
         return (
@@ -142,7 +251,9 @@ export const RoomPage = () => {
                     src={currentTrack.src}
                     onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
                     onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
-                    onEnded={() => setIsPlaying(false)}
+                    onEnded={() => {
+                        handleNext();
+                    }}
                 />
             )}
 
@@ -199,7 +310,14 @@ export const RoomPage = () => {
                     tracks={tracks}
                     currentTrackIndex={currentTrackIndex}
                     isPlaying={isPlaying}
-                    onSelectTrack={(idx) => { setCurrentTrackIndex(idx); setIsPlaying(true); }}
+                    onSelectTrack={(idx) => { 
+                        setCurrentTrackIndex(idx); 
+                        setIsPlaying(true); 
+                        if (tracks[idx]) {
+                            emitTrackChange(idx, tracks[idx]);
+                            emitPlay(tracks[idx], 0);
+                        }
+                    }}
                     onAddTrack={handleAddTrack}
                     onPlayNow={handlePlayNow}
                 />
@@ -207,7 +325,7 @@ export const RoomPage = () => {
                 {/* Column 3: Right Live Chat */}
                 <ChatBox 
                     messages={messages}
-                    onSendMessage={handleSendMessage}
+                    onSendMessage={sendMessage}
                     currentUser={user}
                 />
 
@@ -223,8 +341,8 @@ export const RoomPage = () => {
                 onSeek={handleSeek}
                 volume={volume}
                 onVolumeChange={handleVolume}
-                onPrev={() => setCurrentTrackIndex((prev) => (prev > 0 ? prev - 1 : tracks.length - 1))}
-                onNext={() => setCurrentTrackIndex((prev) => (prev < tracks.length - 1 ? prev + 1 : 0))}
+                onPrev={handlePrev}
+                onNext={handleNext}
             />
 
         </div>

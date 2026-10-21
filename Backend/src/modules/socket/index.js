@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import { socketMiddleware } from "./socket.middleware.js";
 import { registerVideoHandler } from "./video.socket.js";
 import { registerChatHandler } from "./chat.socket.js";
+import { registerMusicHandler } from "./music.socket.js";
 import roomModel from "../room/room.model.js";
 
 let io = null;
@@ -60,6 +61,9 @@ export function initializeSocket(server) {
 
     // Register chat event handlers
     registerChatHandler(io, socket);
+
+    // Register music synchronization event handlers
+    registerMusicHandler(io, socket);
 
     // Handle user disconnection (network loss, closed tab, etc.)
     socket.on("disconnect", async () => {

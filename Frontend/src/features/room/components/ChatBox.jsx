@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 
 const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
     const [chatInput, setChatInput] = useState("");
+    const messagesEndRef = useRef(null);
+
+    // Auto-scroll to bottom whenever new message arrives
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages]);
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -17,7 +23,7 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
             borderLeft: "1px solid rgba(255, 255, 255, 0.06)", 
             display: "flex", 
             flexDirection: "column", 
-            background: "#0c0d12",
+            background: "#0c0d12", 
             height: "100%"
         }}>
             
@@ -27,15 +33,15 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
             </div>
 
             {/* Chat Messages Body */}
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", padding: "16px", overflowY: "auto" }}>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "16px", overflowY: "auto" }}>
                 
                 {messages.length === 0 ? (
-                    <div style={{ textAlign: "center", color: "#6b7280", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+                    <div style={{ flex: 1, textAlign: "center", color: "#6b7280", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px" }}>
                         <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#9ca3af" }}>No messages yet</div>
                         <div style={{ fontSize: "0.75rem" }}>Start the conversation</div>
                     </div>
                 ) : (
-                    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", gap: "10px", justifyContent: "flex-start" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "10px", width: "100%" }}>
                         {messages.map((m) => (
                             <div key={m.id} style={{ background: "#14161f", padding: "8px 12px", borderRadius: "8px" }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", color: "#6b7280", marginBottom: "2px" }}>
@@ -44,9 +50,10 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
                                     </span>
                                     <span>{m.time}</span>
                                 </div>
-                                <div style={{ fontSize: "0.85rem", color: "#e5e7eb" }}>{m.text}</div>
+                                <div style={{ fontSize: "0.85rem", color: "#e5e7eb", wordBreak: "break-word" }}>{m.text}</div>
                             </div>
                         ))}
+                        <div ref={messagesEndRef} />
                     </div>
                 )}
 

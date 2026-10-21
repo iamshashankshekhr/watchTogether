@@ -1,294 +1,341 @@
-# 🎬 WatchTogether
+# WatchTogether
 
-<div align="center">
+> Real-time watch party platform to stream music and videos with friends in perfect synchronization.
 
-**Watch YouTube videos in perfect real-time sync with your friends, wherever they are.**
-
-[Features](#-features) • [Architecture](#-architecture) • [System Workflow](#-end-to-end-system-workflow) • [Project Structure](#-project-structure) • [API Reference](#-api-reference) • [Socket Events](#-real-time-socket-events) • [Getting Started](#-getting-started) • [Roadmap](#-roadmap)
-
-</div>
-
----
-
-## 🌟 Overview
-
-**WatchTogether** is a full-stack collaborative watch-party platform. Users can create private virtual rooms with unique 6-digit room codes, invite friends, and watch videos together in real time with synchronized playback (play, pause, seek), live room chat, and guest-friendly access.
+[![Node.js](https://img.shields.io/badge/Node.js-v18+-339933?style=flat&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=flat&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![Socket.io](https://img.shields.io/badge/Socket.io-v4-010101?style=flat&logo=socketdotio&logoColor=white)](https://socket.io/)
+[![Render](https://img.shields.io/badge/Render-Backend-46E3B7?style=flat&logo=render&logoColor=white)](https://render.com/)
+[![Vercel](https://img.shields.io/badge/Vercel-Frontend-000000?style=flat&logo=vercel&logoColor=white)](https://vercel.com/)
 
 ---
 
-## ✨ Features
+## 🔗 Live Demo
 
-- 🔑 **Flexible Authentication**: User registration and login with bcrypt password hashing and secure HTTP-only JWT cookies, plus instant **Guest Login** for quick access.
-- 🚪 **Virtual Rooms**: Cryptographically secure, collision-free 6-digit room code generation.
-- 👥 **Member Management**: Join with a code, track active participants, and handle graceful leaves (auto-closes if the host departs).
-- 🎬 **Synchronized Video Playback**: Real-time broadcast and sync of player states (`play`, `pause`, `seek`, `change-video`) across all members.
-- 💬 **In-Room Live Chat**: Real-time communication between room members while watching.
-- 🎨 **Modern Frontend**: React 19 SPA built with Vite, vanilla CSS design tokens, and modular feature-based architecture.
+- **Frontend App**: [https://watch-together-gilt.vercel.app/login](https://watch-together-gilt.vercel.app/login)
+- **Backend API**: [https://watchtogether-eybg.onrender.com](https://watchtogether-eybg.onrender.com)
 
 ---
 
-## 🏛️ Architecture
+## 📸 Demo Preview
 
 ```
-                                  ┌───────────────────────────────┐
-                                  │    Client (React 19 + Vite)   │
-                                  │  - YouTube Iframe Player      │
-                                  │  - Live Chat & Member List    │
-                                  │  - Auth & Room Management     │
-                                  └───────────────┬───────────────┘
-                                                  │
-                                  HTTP (REST)     │     WebSockets (Socket.io)
-                                  [Auth & Rooms]  │     [Playback Sync & Chat]
-                                  │               │
-                                  ▼               ▼
-┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                             Backend                                              │
-│                                                                                                  │
-│   ┌───────────────────────────┐      ┌───────────────────────────┐      ┌────────────────────┐   │
-│   │        Auth Module        │      │        Room Module        │      │   Real-Time Sync   │   │
-│   │  /api/auth                │      │  /api/rooms               │      │   (Socket.io)      │   │
-│   │                           │      │                           │      │                    │   │
-│   │  - register               │      │  - create (/create)       │      │  - video:play      │   │
-│   │  - login                  │      │  - join (/join)           │      │  - video:pause     │   │
-│   │  - guest (/guest)         │      │  - leave (/leave)         │      │  - video:seek      │   │
-│   │  - logout                 │      │  - get details (/:code)   │      │  - chat:send       │   │
-│   └─────────────┬─────────────┘      └─────────────┬─────────────┘      └─────────┬──────────┘   │
-│                 │                                  │                              │              │
-│                 └─────────────────┬────────────────┘                              │              │
-│                                   │                                               │              │
-│                         verifyToken Middleware                            verifyToken (Socket)   │
-└───────────────────────────────────┼───────────────────────────────────────────────┼──────────────┘
-                                    │                                               │
-                                    ▼                                               ▼
-┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                       MongoDB Database                                           │
-│       User Collection                              Room Collection                               │
-│       - user credentials & guest flags             - roomCode, host, members[], video state      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
++-----------------------------------------------------------------------------------+
+|                                                                                   |
+|                           [ WatchTogether Demo Preview ]                          |
+|                                                                                   |
+|           +----------------------------------+  +----------------------+          |
+|           |                                  |  |   Live Room Chat     |          |
+|           |        Real-Time Audio Player    |  |                      |          |
+|           |       Synchronized In Milliseconds|  |  [Member]: Nice song!|          |
+|           |                                  |  |  [Host]: Playing now |          |
+|           +----------------------------------+  +----------------------+          |
+|           |                                                            |          |
+|           |       Shared Room Queue (Search & Direct Streams)          |          |
+|           +------------------------------------------------------------+          |
+|                                                                                   |
++-----------------------------------------------------------------------------------+
 ```
+*(Add a screenshot or animated GIF at `./assets/preview.png`)*
 
 ---
 
-## 🗺️ User Journey & Application Flow
+## 💡 About the Project
 
-This visual flowchart illustrates the complete user experience from landing to the synchronized watch room, including mode selection (`Music` vs `YouTube [Coming Soon]`):
+WatchTogether eliminates the hassle of trying to press play at the exact same second while on calls with friends. It delivers an ultra-low latency, synchronized streaming experience directly inside the browser without requiring third-party extensions.
+
+### How It Works
+
+1. **Access**: Sign in with an account or join in 1 click using **Login as a Guest**.
+2. **Create Room**: Generate a private room secured with a unique 6-digit code.
+3. **Share Code**: Send the 6-digit room code to your friends.
+4. **Join & Connect**: Friends enter the code and connect to the room's real-time socket channel.
+5. **Stream in Sync**: Play, pause, seek, and queue tracks. Every action synchronizes across all devices in under 50ms.
+
+---
+
+## 🚀 v1.0 Features
+
+### Authentication
+- User registration and login with encrypted passwords (bcrypt).
+- Stateless JWT authentication supporting both HTTP-only cookies and `Authorization: Bearer` headers.
+- Instant 1-click **Guest Login** generating an ephemeral session (`Guest_XXXX`).
+- Client-side route protection redirecting unauthenticated traffic to `/login`.
+
+### Room Management
+- Collision-resistant 6-digit alphanumeric room code generation.
+- Real-time member list with online participant count and dynamic host assignment.
+- Host-level playback permission toggle (`everyone` vs `admins`).
+- **60-Second Reconnection Grace Period**: Prevents room deactivation during browser page reloads or temporary network drops.
+- Clean session teardown when users explicitly leave.
+
+### Real-Time Synchronization
+- Dual-layer synchronization combining server-calculated elapsed playback time with active peer state sync.
+- Bi-directional broadcast of playback events: `play`, `pause`, `seek`, and `change_track`.
+- Shared room queue with real-time add, reorder, and remove capabilities.
+- Late-joiner catch-up: Automatically seeks new participants to the exact second currently playing.
+- In-room network latency monitor with live ping display.
+
+### Live Chat
+- Real-time in-room messaging powered by Socket.io.
+- Formatted timestamps, sender identity badges, and user avatars.
+- Desktop multi-column layout with collapsible chat panel and dedicated mobile tabs.
+
+### Music Search & Streaming
+- Integrated live music search powered by a public audio provider.
+- Automatic DES decryption of media streams to 320kbps high-quality audio.
+- Support for custom direct MP3 and audio stream URLs.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology | Purpose |
+| :--- | :--- | :--- |
+| **Frontend** | React 19, Vite, React Router 7 | Single Page Application UI and client routing |
+| **Backend** | Node.js, Express 5 | REST API and WebSocket orchestration |
+| **Database** | MongoDB, Mongoose 9 | User credentials and room state persistence |
+| **Real-time** | Socket.io 4 | Bi-directional WebSocket communication |
+| **Auth** | JWT, Bcrypt, Cookie-Parser | Authentication and token verification |
+| **Deployment** | Vercel (Frontend), Render (Backend) | Cloud hosting and continuous deployment |
+
+---
+
+## 🏛️ System Architecture
 
 ```mermaid
 flowchart TD
-    %% Global Nodes & Entry
-    Start(["🚀 User Lands on WatchTogether"]) --> AuthDecision{"How do you want to enter?"}
-
-    %% Authentication Branch
-    AuthDecision -->|"Have an account"| Login["🔑 Login / Register<br/><i>(Email & Password)</i>"]
-    AuthDecision -->|"Instant 1-Click"| Guest["⚡ Continue as Guest<br/><i>(No registration needed)</i>"]
-
-    Login --> ModeSelect{"🎬 Choose Media Experience"}
-    Guest --> ModeSelect
-
-    %% Media Mode Selection
-    ModeSelect -->|"Option 1: YouTube"| YT["🎥 YouTube Watch Party<br/><b>[ ⏳ COMING SOON ]</b>"]
-    style YT fill:#ff4d4d,stroke:#b30000,stroke-width:2px,color:#ffffff,stroke-dasharray: 5 5
-
-    ModeSelect -->|"Option 2: Music (Active)"| MusicLobby["🎵 Music Sync Lobby"]
-    style MusicLobby fill:#4caf50,stroke:#2e7d32,stroke-width:2px,color:#ffffff
-
-    %% Lobby Actions
-    MusicLobby --> ActionDecision{"What would you like to do?"}
-
-    %% Path A: Create Room (Host)
-    ActionDecision -->|"👑 Host a Session"| CreateRoom["Create Room<br/><i>Auto-generates unique 6-digit code</i>"]
-    CreateRoom --> HostRoom["🏠 Host enters Private Room<br/><b>Room Code: e.g. 748-291</b><br/><i>Shares code with friends</i>"]
-
-    %% Path B: Join Room (Guest)
-    ActionDecision -->|"👥 Join Friends"| JoinInput["Join Room<br/><i>Enter friend's 6-digit room code</i>"]
-    JoinInput --> ValidateCode{"Valid Code?"}
-    ValidateCode -->|"❌ Invalid / Expired"| ErrorToast["Show Error Toast<br/><i>'Room not found'</i>"]
-    ErrorToast --> JoinInput
-    ValidateCode -->|"✅ Code Verified"| GuestRoom["🚪 Guest enters Room"]
-
-    %% Inside the Room Experience
-    HostRoom --> SyncRoom
-    GuestRoom --> SyncRoom
-
-    subgraph SyncRoom ["🎧 Inside the Synchronized Room"]
-        direction TB
-        Player["▶️ Real-Time Music Player<br/><i>(Play, Pause, Seek & Next Track synchronized for all)</i>"]
-        Chat["💬 Live Room Chat<br/><i>(Instant messaging & reactions)</i>"]
-        Members["👥 Active Member List<br/><i>(Host badge & online participants)</i>"]
-        CatchUp["⚡ Auto-Sync for Late Joiners<br/><i>(New guest jumps directly to current playing second)</i>"]
+    subgraph Client ["Client Layer (React 19 + Vite)"]
+        UI["React SPA UI"]
+        Player["HTML5 Audio / Video Player"]
+        ChatUI["Live Chat Panel"]
+        SocketClient["Socket.io Client"]
     end
 
-    %% Exit Flows
-    SyncRoom --> ExitDecision{"Member leaves room"}
-    ExitDecision -->|"👤 Guest leaves"| GuestLeave["User removed from room<br/><i>Other members keep listening</i>"]
-    ExitDecision -->|"👑 Host leaves"| HostLeave["Room Auto-Closes & Disbands<br/><i>All members redirected to lobby</i>"]
+    subgraph Server ["Server Layer (Express 5 + Node.js)"]
+        ExpressApp["Express REST API"]
+        AuthMiddleware["JWT Auth Middleware"]
+        SocketServer["Socket.io Server"]
+        StateEngine["In-Memory Room State Engine"]
+    end
+
+    subgraph Data ["Data Layer"]
+        MongoDB[("MongoDB Database")]
+        MusicProvider["Music Stream Provider"]
+    end
+
+    UI -->|"HTTP (Auth, Rooms)"| ExpressApp
+    Player <-->|"WebSocket (Sync Events)"| SocketClient
+    ChatUI <-->|"WebSocket (Chat Messages)"| SocketClient
+    SocketClient <-->|"Real-Time Events"| SocketServer
+
+    ExpressApp --> AuthMiddleware
+    AuthMiddleware --> MongoDB
+    ExpressApp -->|"Search Music"| MusicProvider
+    SocketServer <--> StateEngine
+    SocketServer -->|"Persist Member / Video State"| MongoDB
 ```
 
 ---
 
-### 📱 User Flow Breakdown (Step-by-Step)
+## ⚡ Socket Events
 
-| Step | User Action | System Process | What Happens Next |
-| :--- | :--- | :--- | :--- |
-| **1. Access** | User visits site | Choose between **Login/Register** or **1-Click Guest** | Authenticated via secure cookie session |
-| **2. Mode Selection** | User picks media type | **YouTube**: Displays `[ Coming Soon 🚀 ]`<br/>**Music**: Proceeds to Lobby | Directs user into active Music experience |
-| **3. Lobby Choice** | User decides role | **Option A (Host)**: Clicks *Create Room* (creates 6-digit code)<br/>**Option B (Guest)**: Enters friend's 6-digit code | Both users route to `/room/:roomCode` |
-| **4. In-Room Sync** | Host hits Play/Pause/Seek | WebSocket broadcasts timestamps in $<50$ms | Everyone's music player reacts in exact unison |
-| **5. Live Chat** | Members type messages | Validates message & broadcasts via Socket.io | Appears immediately in real-time chat box |
-| **6. Room Exit** | User leaves session | **Guest exit**: Room stays active<br/>**Host exit**: Room disbands safely | Clean session teardown |
+| Event Name | Direction | Description |
+| :--- | :--- | :--- |
+| `room:join` | Client $\rightarrow$ Server | Joins the room channel and triggers state synchronization |
+| `room:leave` | Client $\rightarrow$ Server | Explicitly leaves the room channel |
+| `room:user_joined` | Server $\rightarrow$ Room | Broadcasts that a new user joined the room |
+| `room:user_left` | Server $\rightarrow$ Room | Broadcasts that a user disconnected or left |
+| `room:set_permission` | Client $\rightarrow$ Server | Host updates playback permissions (`everyone` vs `admins`) |
+| `room:permission_changed` | Server $\rightarrow$ Room | Broadcasts updated control permissions to all members |
+| `room:request_state_sync` | Server $\rightarrow$ Room | Asks active members to report exact playback timestamp for newcomer |
+| `room:closed` | Server $\rightarrow$ Room | Notifies members when a room is disbanded |
+| `music:initial_state` | Server $\rightarrow$ Client | Delivers current playlist, selected track, and elapsed time to new joiner |
+| `music:play` | Client $\rightarrow$ Server | Emits playback start event with current timestamp |
+| `music:sync_play` | Server $\rightarrow$ Room | Broadcasts playback start command to other room members |
+| `music:pause` | Client $\rightarrow$ Server | Emits playback pause event |
+| `music:sync_pause` | Server $\rightarrow$ Room | Broadcasts playback pause command to other room members |
+| `music:seek` | Client $\rightarrow$ Server | Emits scrubbed timeline position |
+| `music:sync_seek` | Server $\rightarrow$ Room | Synchronizes player timeline across all members |
+| `music:change_track` | Client $\rightarrow$ Server | Selects a new track to play from the queue |
+| `music:sync_track_change` | Server $\rightarrow$ Room | Switches active track for all members |
+| `music:add_track` | Client $\rightarrow$ Server | Adds a new song to the shared queue |
+| `music:sync_add_track` | Server $\rightarrow$ Room | Adds new song to everyone's queue |
+| `music:remove_track` | Client $\rightarrow$ Server | Removes a song from the shared queue |
+| `music:sync_remove_track` | Server $\rightarrow$ Room | Removes song from everyone's queue |
+| `music:respond_state_sync` | Client $\rightarrow$ Server | Host sends exact current audio position to newcomer |
+| `chat:send` | Client $\rightarrow$ Server | Dispatches chat message from a member |
+| `chat:message` | Server $\rightarrow$ Room | Broadcasts message payload to all room participants |
+| `video:play` | Client $\leftrightarrow$ Server | Synchronizes video playback start |
+| `video:pause` | Client $\leftrightarrow$ Server | Synchronizes video playback pause |
+| `video:seek` | Client $\leftrightarrow$ Server | Synchronizes video seek position |
+| `video:change` | Client $\leftrightarrow$ Server | Updates room's active video and persists to database |
 
 ---
 
-## 📁 Project Structure
+## 📡 API Endpoints
+
+| Method | Endpoint | Protected | Description |
+| :--- | :--- | :---: | :--- |
+| `GET` | `/` | No | Server health check endpoint |
+| `GET` | `/api/ping` | No | Latency and ping check |
+| `POST` | `/api/auth/register` | No | Create a new user account |
+| `POST` | `/api/auth/login` | No | Authenticate user with email and password |
+| `POST` | `/api/auth/guest` | No | Instant 1-click guest authentication |
+| `POST` | `/api/auth/logout` | Yes | Invalidate session cookie and clear auth token |
+| `POST` | `/api/rooms/create` | Yes | Generate 6-digit code and create a new room |
+| `POST` | `/api/rooms/join` | Yes | Add user to an active room using room code |
+| `POST` | `/api/rooms/leave` | Yes | Remove user from room and reassign host or disband |
+| `GET` | `/api/rooms/:roomCode` | Yes | Retrieve room metadata, host info, and active members |
+| `GET` | `/api/music/search` | No | Search songs with provider decryption (`?q=query`) |
+
+---
+
+## 📂 Folder Structure
 
 ```text
 watchTogether/
-├── Backend/                 # Express REST API & Socket.io Server
+├── Backend/
 │   ├── src/
-│   │   ├── config/          # Database connection & configurations
+│   │   ├── config/
+│   │   │   └── db.js                 # MongoDB connection logic
 │   │   ├── modules/
-│   │   │   ├── auth/        # Auth controllers, routes, middleware, models
-│   │   │   ├── room/        # Room management controllers, models, utils
-│   │   │   └── socket/      # Socket.io gateways (video sync & chat handlers)
-│   │   └── server.js        # Server entry point
+│   │   │   ├── auth/
+│   │   │   │   ├── auth.controller.js # Auth handlers (register, login, guest)
+│   │   │   │   ├── auth.middleware.js # JWT verification (Bearer & Cookie)
+│   │   │   │   ├── auth.model.js      # User schema definition
+│   │   │   │   └── auth.routes.js     # /api/auth routes
+│   │   │   ├── music/
+│   │   │   │   ├── music.controller.js # JioSaavn search & decryption
+│   │   │   │   └── music.routes.js     # /api/music routes
+│   │   │   ├── room/
+│   │   │   │   ├── room.controller.js  # Room lifecycle handlers
+│   │   │   │   ├── room.model.js       # Room schema definition
+│   │   │   │   ├── room.routes.js      # /api/rooms routes
+│   │   │   │   └── room.utils.js       # 6-digit code generation
+│   │   │   └── socket/
+│   │   │       ├── chat.socket.js      # Real-time room chat handlers
+│   │   │       ├── index.js            # Socket server init & grace period
+│   │   │       ├── music.socket.js     # Music sync state engine
+│   │   │       ├── socket.middleware.js# Socket handshake JWT verification
+│   │   │       └── video.socket.js     # Video sync handlers
+│   │   ├── app.js                    # Express app configuration & middleware
+│   │   └── server.js                 # HTTP & Socket server bootstrap
+│   ├── .env.example
 │   └── package.json
 │
-├── Frontend/                # React 19 SPA (Vite)
+├── Frontend/
+│   ├── public/
+│   │   └── favicon.svg               # Brand vector logo
 │   ├── src/
-│   │   ├── assets/          # Static assets & icons
-│   │   ├── components/      # Reusable UI components
-│   │   ├── context/         # AuthContext & global state providers
-│   │   ├── features/        # Feature-driven slices (auth, room, player, chat)
-│   │   ├── styles/          # Design tokens & global CSS styles
-│   │   └── App.jsx          # Root application component & routing
+│   │   ├── api/
+│   │   │   └── axios.jsx             # Axios client with auth interceptor
+│   │   ├── config/
+│   │   │   └── appConfig.js          # Dynamic environment configuration
+│   │   ├── context/
+│   │   │   └── AuthContext.jsx       # Global user & auth provider
+│   │   ├── features/
+│   │   │   ├── auth/
+│   │   │   │   ├── component/        # LoginForm and RegisterForm
+│   │   │   │   └── services/         # Auth HTTP service calls
+│   │   │   ├── dashboard/
+│   │   │   │   ├── pages/            # HomePage (Create & Join cards)
+│   │   │   │   └── services/         # Room creation HTTP service calls
+│   │   │   └── room/
+│   │   │       ├── components/       # ChatBox, PlayerBar, RoomSidebar, SongQueue
+│   │   │       ├── hooks/            # useRoomSocket and usePing hooks
+│   │   │       ├── pages/            # RoomPage main controller
+│   │   │       └── services/         # Room and music API services
+│   │   ├── App.jsx                   # Route protection and app routing
+│   │   ├── index.css                 # Obsidian dark theme and responsive tokens
+│   │   └── main.jsx                  # React DOM mount entry
+│   ├── vercel.json                   # SPA routing rewrites configuration
 │   └── package.json
 │
-└── README.md                # Unified Project Documentation
+├── vercel.json                       # Root deployment rewrite configuration
+└── README.md
 ```
 
 ---
 
-## 📡 API Reference
-
-### Authentication (`/api/auth`)
-
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `POST` | `/api/auth/register` | Register a new user with credentials | ❌ |
-| `POST` | `/api/auth/login` | Login existing user and set JWT cookie | ❌ |
-| `POST` | `/api/auth/guest` | Instant guest login without credentials | ❌ |
-| `POST` | `/api/auth/logout` | Invalidate cookie and clear session | ✅ |
-
-### Room Management (`/api/rooms`)
-
-| Method | Endpoint | Description | Auth Required |
-|:---|:---|:---|:---:|
-| `POST` | `/api/rooms/create` | Create a new room with a random 6-digit code | ✅ |
-| `POST` | `/api/rooms/join` | Join an existing room via `roomCode` | ✅ |
-| `POST` | `/api/rooms/leave` | Leave a room (host leaving disbands the room) | ✅ |
-| `GET` | `/api/rooms/:roomCode` | Fetch room metadata, member list, and video state | ✅ |
-
----
-
-## ⚡ Real-Time Socket Events
-
-Socket connections require authenticated cookies validated by `socketMiddleware` during handshake:
-
-| Event | Direction | Payload | Description |
-|:---|:---|:---|:---|
-| `room:join` | Client $\rightarrow$ Server | `{ roomCode }` | Join the socket room channel |
-| `room:leave` | Client $\rightarrow$ Server | `{ roomCode }` | Leave the socket room channel |
-| `room:user_joined` | Server $\rightarrow$ Room | `{ user, socketId }` | Broadcast that a new user joined |
-| `room:user_left` | Server $\rightarrow$ Room | `{ userId, socketId }` | Broadcast that a user departed |
-| `video:play` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback start to others |
-| `video:pause` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Broadcast playback pause to others |
-| `video:seek` | Client $\leftrightarrow$ Server | `{ roomCode, currentTime }` | Synchronize player timestamp |
-| `video:change` | Client $\leftrightarrow$ Server | `{ roomCode, videoId, title }` | Update MongoDB & change video for all |
-| `sync:request` | Client $\rightarrow$ Server | `{ roomCode }` | Late joiner requests current room timestamp |
-| `sync:response` | Member $\rightarrow$ Server | `{ requesterId, currentTime, playing }` | Active member shares current timestamp |
-| `sync:init` | Server $\rightarrow$ Client | `{ currentTime, playing }` | Direct playback initialization to late joiner |
-| `chat:send` | Client $\rightarrow$ Server | `{ roomCode, message }` | Send chat message (guest restrictions check) |
-| `chat:message` | Server $\rightarrow$ Room | `{ userId, name, message, timestamp }` | Broadcast chat message to all members |
-
----
-
-## 🚀 Getting Started
+## 💻 Getting Started
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (v18 or higher recommended)
-- [MongoDB](https://www.mongodb.com/) (Local instance or MongoDB Atlas)
+- [Node.js](https://nodejs.org/) (v18.0.0 or higher)
+- [npm](https://www.npmjs.com/) (v9.0.0 or higher)
+- [MongoDB](https://www.mongodb.com/) (Local server or MongoDB Atlas cluster URI)
 
----
-
-### 1. Backend Setup
-
-1. **Navigate to the Backend directory**:
-   ```bash
-   cd Backend
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Configure Environment Variables**:
-   Create a `.env` file inside `Backend/`:
-   ```env
-   PORT=3000
-   MONGO_URI=mongodb://localhost:27017/watchtogether
-   JWT_SECRET=your_jwt_secret_key_here
-   NODE_ENV=development
-   ```
-
-4. **Start the backend server**:
-   ```bash
-   npm run dev
-   ```
-   *The server will run on `http://localhost:3000`.*
-
----
-
-### 2. Frontend Setup
-
-1. **Open a new terminal and navigate to Frontend**:
-   ```bash
-   cd Frontend
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Start the Vite dev server**:
-   ```bash
-   npm run dev
-   ```
-   *The client will run on `http://localhost:5173`.*
-
----
-
-## 📊 Current Status & Progress
-
+### 1. Clone the Repository
+```bash
+git clone https://github.com/iamshashankshekhr/watchTogether.git
+cd watchTogether
 ```
-Backend Core & Auth API : [████████████████████] 100% ✅
-Room Management REST    : [████████████████████] 100% ✅
-Live Sync & Sockets     : [████████████████████] 100% ✅
-Frontend Auth & Pages   : [████████████████░░░░]  80% 🔄
-YouTube Sync Player UI  : [██████████░░░░░░░░░░]  50% ⏳
+
+### 2. Configure Environment Variables
+
+#### Backend Configuration
+Create a `.env` file inside the `Backend/` directory:
+```env
+PORT=3001
+MONGO_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/watchTogether
+JWT_SECRET=your_jwt_secret_key_here
+CLIENT_URL=http://localhost:5173,http://localhost:5174
+```
+
+#### Frontend Configuration
+Create a `.env` file inside the `Frontend/` directory:
+```env
+VITE_BACKEND_URL=http://localhost:3001
+```
+
+### 3. Install Dependencies & Run
+
+#### Start Backend
+```bash
+cd Backend
+npm install
+npm run dev
+```
+*Backend runs on `http://localhost:3001`.*
+
+#### Start Frontend
+Open a new terminal window:
+```bash
+cd Frontend
+npm install
+npm run dev
+```
+*Frontend runs on `http://localhost:5173`.*
+
+---
+
+## 🌿 Git Workflow
+
+The project follows a standard Git feature branching strategy:
+
+- `main`: Production-ready branch automatically deployed to Vercel and Render.
+- `develop`: Integration branch for stabilizing upcoming releases.
+- `feature/*`: Dedicated branches for isolated feature development (e.g., `feature/socket-sync`).
+
+```text
+feature/socket-sync ──> PR / Merge ──> develop ──> Release ──> main (Production)
 ```
 
 ---
 
-## 🗺️ Roadmap
+## 🔮 Roadmap (v2 Ideas)
 
-- [x] User registration, login, and logout with HTTP-only cookies
-- [x] Guest login access (`/api/auth/guest`)
-- [x] Cryptographic 6-digit room code generation & management
-- [x] Room lifecycle (create, join, leave, host auto-close)
-- [x] Socket.io real-time playback synchronization (`play`, `pause`, `seek`, `change-video`)
-- [x] Socket-based in-room live chat
-- [x] React 19 + Vite frontend setup with design tokens and routing
-- [ ] Embed YouTube Iframe Player with bi-directional socket event bindings
-- [ ] Responsive theater layout and participant video controls
+- [ ] Spotify and YouTube Music direct catalog search integration.
+- [ ] User custom playlists and persistent saved queues.
+- [ ] Customized user profile avatars and status indicators.
+- [ ] WebRTC-based low-latency voice chat rooms.
+- [ ] Native picture-in-picture mode on mobile browsers.
+
+---
+
+## 👨‍💻 Author
+
+**Shashank Shekhar Ojha**
+- GitHub: [@iamshashankshekhr](https://github.com/iamshashankshekhr)
+- LinkedIn: [Connect on LinkedIn](https://www.linkedin.com/in/iamshashankshekhr)

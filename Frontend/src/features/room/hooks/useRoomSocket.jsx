@@ -113,9 +113,8 @@ export const useRoomSocket = ({
             if (onRoomClosed) onRoomClosed(data);
         });
 
-        // Cleanup on unmount or room leave
+        // Cleanup on unmount (page refresh or component destroy)
         return () => {
-            socket.emit("room:leave", { roomCode });
             socket.disconnect();
             socketRef.current = null;
         };

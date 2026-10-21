@@ -35,6 +35,46 @@ export function initializeSocket(server) {
   // 2. Attach authentication middleware to verify JWT before establishing connection
   io.use(socketMiddleware);
 
+// Pending room cleanup timers for disconnected rooms (Grace Period)
+const roomCleanupTimers = new Map();
+
+function scheduleRoomCleanup(roomCode) {
+  if (!roomCode) return;
+  const code = roomCode.toString().toUpperCase();
+
+  if (roomCleanupTimers.has(code)) {
+    clearTimeout(roomCleanupTimers.get(code));
+  }
+
+  const timer = setTimeout(async () => {
+    try {
+      if (!io) return;
+      const roomSockets = io.sockets.adapter.rooms.get(code);
+      if (!roomSockets || roomSockets.size === 0) {
+        console.log(`Grace period expired for Room ${code}. No active members for 60s. Deleting room.`);
+        await roomModel.findOneAndDelete({ roomCode: code });
+        cleanupRoomMusicState(code);
+      }
+    } catch (err) {
+      console.error("Error during room cleanup after grace period:", err);
+    } finally {
+      roomCleanupTimers.delete(code);
+    }
+  }, 60000); // 60s grace period for page refresh, reconnects & network drops
+
+  roomCleanupTimers.set(code, timer);
+}
+
+function cancelRoomCleanup(roomCode) {
+  if (!roomCode) return;
+  const code = roomCode.toString().toUpperCase();
+  if (roomCleanupTimers.has(code)) {
+    clearTimeout(roomCleanupTimers.get(code));
+    roomCleanupTimers.delete(code);
+    console.log(`Cancelled room cleanup for Room ${code} (user reconnected).`);
+  }
+}
+
   // 3. Handle incoming client socket connections
   io.on("connection", (socket) => {
     console.log(`⚡ Socket connected: ${socket.id} (User: ${socket.user?.id || "Guest"})`);
@@ -43,9 +83,20 @@ export function initializeSocket(server) {
     socket.on("room:join", ({ roomCode }) => {
       if (!roomCode) return;
 
+      // Cancel any pending room deletion timer since a member joined/reconnected
+      cancelRoomCleanup(roomCode);
+
       // Add this socket to the Socket.io room channel
       socket.join(roomCode);
       socket.currentRoom = roomCode;
+
+      // Re-add user to room members in DB in case of reconnect
+      if (socket.user?.id) {
+        roomModel.findOneAndUpdate(
+          { roomCode, isActive: true },
+          { $addToSet: { member: socket.user.id } }
+        ).catch((err) => console.error("Error updating member on join:", err));
+      }
 
       // 1. Immediately send current room playback & queue state to the joining user
       const currentPlayback = getCalculatedPlayback(roomCode);
@@ -94,7 +145,7 @@ export function initializeSocket(server) {
     // Register music synchronization event handlers
     registerMusicHandler(io, socket);
 
-    // Handle user disconnection (network loss, closed tab, etc.)
+    // Handle user disconnection (network loss, page refresh, closed tab, etc.)
     socket.on("disconnect", async () => {
       console.log(`Socket disconnected: ${socket.id}`);
 
@@ -107,28 +158,12 @@ export function initializeSocket(server) {
           socketId: socket.id
         });
 
-        if (userId) {
-          try {
-            // Remove user from room member list
-            const updatedRoom = await roomModel.findOneAndUpdate(
-              { roomCode, isActive: true },
-              { $pull: { member: userId } },
-              { new: true }
-            );
-
-            // If no members are left in the room, delete from database!
-            if (updatedRoom && (!updatedRoom.member || updatedRoom.member.length === 0)) {
-              await roomModel.findByIdAndDelete(updatedRoom._id);
-              cleanupRoomMusicState(roomCode);
-              console.log(`Room ${roomCode} deleted from database (all members disconnected).`);
-            } else if (updatedRoom && updatedRoom.host.toString() === userId.toString()) {
-              // If host left, reassign host to the next remaining member
-              updatedRoom.host = updatedRoom.member[0];
-              await updatedRoom.save();
-            }
-          } catch (err) {
-            console.error("Error cleaning up room on socket disconnect:", err);
-          }
+        // Check if all sockets in the room are disconnected
+        const remainingSockets = io.sockets.adapter.rooms.get(roomCode);
+        if (!remainingSockets || remainingSockets.size === 0) {
+          // Start 60-second grace period instead of immediately deleting the room
+          console.log(`All sockets disconnected from Room ${roomCode}. Starting 60s grace period.`);
+          scheduleRoomCleanup(roomCode);
         }
       }
     });

@@ -2,6 +2,7 @@ import { Server } from "socket.io";
 import { socketMiddleware } from "./socket.middleware.js";
 import { registerVideoHandler } from "./video.socket.js";
 import { registerChatHandler } from "./chat.socket.js";
+import roomModel from "../room/room.model.js";
 
 let io = null;
 
@@ -61,14 +62,40 @@ export function initializeSocket(server) {
     registerChatHandler(io, socket);
 
     // Handle user disconnection (network loss, closed tab, etc.)
-    socket.on("disconnect", () => {
-      console.log(` Socket disconnected: ${socket.id}`);
+    socket.on("disconnect", async () => {
+      console.log(`Socket disconnected: ${socket.id}`);
 
       if (socket.currentRoom) {
-        socket.to(socket.currentRoom).emit("room:user_left", {
-          userId: socket.user?.id,
+        const roomCode = socket.currentRoom;
+        const userId = socket.user?.id;
+
+        socket.to(roomCode).emit("room:user_left", {
+          userId,
           socketId: socket.id
         });
+
+        if (userId) {
+          try {
+            // Remove user from room member list
+            const updatedRoom = await roomModel.findOneAndUpdate(
+              { roomCode, isActive: true },
+              { $pull: { member: userId } },
+              { new: true }
+            );
+
+            // If no members are left in the room, delete from database!
+            if (updatedRoom && (!updatedRoom.member || updatedRoom.member.length === 0)) {
+              await roomModel.findByIdAndDelete(updatedRoom._id);
+              console.log(`Room ${roomCode} deleted from database (all members disconnected).`);
+            } else if (updatedRoom && updatedRoom.host.toString() === userId.toString()) {
+              // If host left, reassign host to the next remaining member
+              updatedRoom.host = updatedRoom.member[0];
+              await updatedRoom.save();
+            }
+          } catch (err) {
+            console.error("Error cleaning up room on socket disconnect:", err);
+          }
+        }
       }
     });
   });

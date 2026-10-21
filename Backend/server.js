@@ -4,7 +4,7 @@ import app from "./src/app.js";
 import connectDB from "./src/config/connectDB.js";
 import { initializeSocket } from "./src/modules/socket/index.js"
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 
 
 connectDB();

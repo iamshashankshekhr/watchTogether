@@ -2,6 +2,14 @@ import userModel from "./auth.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
+const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.CLIENT_URL);
+const getCookieOptions = (maxAge) => ({
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    maxAge
+});
+
 export async function register(req, res) {
     try {
         const { name, email, password, avatar } = req.body;
@@ -36,12 +44,7 @@ export async function register(req, res) {
             { expiresIn: "1d" }
         );
 
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 24 * 60 * 60 * 1000 // 1 day
-        });
+        res.cookie("token", token, getCookieOptions(24 * 60 * 60 * 1000));
 
         return res.status(201).json({
             message: "User registered successfully",
@@ -92,12 +95,7 @@ export async function login(req, res) {
             { expiresIn: "1d" }
         );
 
-        res.cookie("token", token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
-            maxAge: 24 * 60 * 60 * 1000 // 1 day
-        });
+        res.cookie("token", token, getCookieOptions(24 * 60 * 60 * 1000));
 
         return res.status(200).json({
             message: "User logged in successfully",
@@ -122,8 +120,8 @@ export async function logout(req, res) {
     try {
         res.clearCookie("token", {
             httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "strict"
+            secure: isProduction,
+            sameSite: isProduction ? "none" : "lax"
         });
 
         return res.status(200).json({ message: "Logged out successfully" });
@@ -159,32 +157,26 @@ export async function guestLogin(req, res) {
             {
                 id: guestUser._id,
                 isGuest: true
+            },
+            process.env.JWT_SECRET,
+            {
+                expiresIn: "20m"
+            }
+        );
 
-        },process.env.JWT_SECRET,
-        {
-            expiresIn: "20m"
-        }
-        
-    )
+        res.cookie("token", token, getCookieOptions(twentyMinutes));
 
-
-    res.cookie("token",token,{
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: twentyMinutes
-    })
-
-    // 6. Return response
-    return res.status(201).json({
-      success: true,
-      message: 'Logged in as guest successfully',
-      user: {
-        id: guestUser._id,
-        name: guestUser.name,
-        isGuest: true
-      }
-    });
+        // Return response with user and token
+        return res.status(201).json({
+            success: true,
+            message: 'Logged in as guest successfully',
+            user: {
+                id: guestUser._id,
+                name: guestUser.name,
+                isGuest: true
+            },
+            token
+        });
 
 
     } catch (error) {

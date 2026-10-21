@@ -19,7 +19,7 @@ const LoginForm = () => {
 
         try {
             const data = await loginUser({ email, password });
-            login(data.user);
+            login(data.user, data.token);
             navigate('/');
         } catch (err) {
             setError(err.response?.data?.message || "Login failed");
@@ -33,7 +33,7 @@ const LoginForm = () => {
         setError('');
         try {
             const data = await guestLogin();
-            login(data.user);
+            login(data.user, data.token);
             navigate('/');
         } catch (err) {
             setError(err.response?.data?.message || "Guest login failed");

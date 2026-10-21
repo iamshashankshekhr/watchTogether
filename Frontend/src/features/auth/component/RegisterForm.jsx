@@ -25,7 +25,7 @@ const RegisterForm = () => {
             const response = await registerUser({ name, email, password });
             console.log("Backend Response 👉", response);
 
-            login(response.user); // Global AuthContext me save
+            login(response.user, response.token); // Global AuthContext me save
             navigate('/');        // Home page pe redirect
         } catch (error) {
             console.error("Backend Error 👉", error.response?.data);

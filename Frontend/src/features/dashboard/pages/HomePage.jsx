@@ -4,16 +4,16 @@ import { useAuth } from "../../../context/AuthContext";
 import { createRoom, joinRoom } from "../services/dashboardService";
 
 const HomePage = () => {
-    const navigate = useNavigate();
-    const { user, logout } = useAuth();
-
     const [joinCode, setJoinCode] = useState("");
     const [isCreating, setIsCreating] = useState(false);
     const [isJoining, setIsJoining] = useState(false);
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
 
-    // Console me dekho kaunsa user dashboard pe hai
+    const { user, logout } = useAuth();
+    const navigate = useNavigate();
+
+    // Check user in console
     useEffect(() => {
         console.log("🟢 Current User on Dashboard 👉", user);
     }, [user]);
@@ -31,8 +31,6 @@ const HomePage = () => {
             console.log("✅ Room Created Successfully! Backend Response 👉", data);
             
             setStatusMessage(`Room created! Code: ${data.room.roomCode}`);
-
-            // Video party room me navigate karenge:
             navigate(`/room/${data.room.roomCode}`);
         } catch (err) {
             console.error("❌ Create Room Error 👉", err.response?.data || err.message);
@@ -62,8 +60,6 @@ const HomePage = () => {
             console.log("✅ Joined Room Successfully! Backend Response 👉", data);
 
             setStatusMessage(`Joined room: ${data.room.roomCode}`);
-
-            // Video party room me navigate karenge:
             navigate(`/room/${data.room.roomCode}`);
         } catch (err) {
             console.error("❌ Join Room Error 👉", err.response?.data || err.message);
@@ -96,7 +92,7 @@ const HomePage = () => {
                         <span className={user?.isGuest ? "badge badge-purple" : "badge badge-cyan"}>
                             {user?.isGuest ? "⚡ Guest" : "👤 Member"}
                         </span>
-                        <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{user?.name || "Anonymous"}</span>
+                        <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{user?.name || "Guest"}</span>
                     </div>
 
                     <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>

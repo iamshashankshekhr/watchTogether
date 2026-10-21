@@ -32,6 +32,7 @@ export const RoomPage = () => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
+    const [volume, setVolume] = useState(0.8);
     // Mobile View Tab ("queue" | "chat" | "info")
     const [mobileTab, setMobileTab] = useState("queue");
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);

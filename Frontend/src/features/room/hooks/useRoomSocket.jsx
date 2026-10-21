@@ -23,8 +23,17 @@ export const useRoomSocket = ({
     useEffect(() => {
         if (!roomCode) return;
 
+        const storedUser = localStorage.getItem("user");
+        let token = user?.token || localStorage.getItem("token");
+        if (!token && storedUser) {
+            try {
+                token = JSON.parse(storedUser)?.token;
+            } catch (_) {}
+        }
+
         const socket = io(SOCKET_SERVER_URL, {
             withCredentials: true,
+            auth: { token },
             transports: ["websocket", "polling"],
             autoConnect: true
         });
@@ -35,6 +44,10 @@ export const useRoomSocket = ({
             setIsConnected(true);
             // Join Room Channel
             socket.emit("room:join", { roomCode });
+        });
+
+        socket.on("connect_error", (err) => {
+            console.warn("Socket connection note:", err.message);
         });
 
         socket.on("disconnect", () => {

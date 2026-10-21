@@ -83,7 +83,7 @@ const HomePage = () => {
             {/* Top Navbar */}
             <header className="glass-card" style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '1.6rem' }}>🎬</span>
+                    <img src="/favicon.svg" alt="WatchTogether Logo" style={{ width: '32px', height: '32px' }} />
                     <h1 className="text-gradient" style={{ fontSize: '1.4rem' }}>WatchTogether</h1>
                 </div>
 

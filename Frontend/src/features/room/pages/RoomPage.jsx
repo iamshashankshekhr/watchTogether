@@ -367,7 +367,10 @@ export const RoomPage = () => {
                 userSelect: "none"
             }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-                    <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <img src="/favicon.svg" alt="WatchTogether" style={{ width: "20px", height: "20px" }} />
+                        <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
+                    </div>
                     <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
                     <span style={{ color: "#e5e7eb", fontWeight: 600 }}>Room #{roomCode}</span>
                     <span>{members.length || 1} online</span>

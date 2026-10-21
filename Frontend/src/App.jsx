@@ -1,6 +1,7 @@
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import LoginForm from './features/auth/component/LoginForm';
+import RegisterForm from './features/auth/component/RegisterForm';
 
 function App() {
   return (
@@ -13,7 +14,11 @@ function App() {
           justifyContent: 'center', 
           padding: '20px' 
         }}>
-          <LoginForm />
+          <Routes>
+            <Route path="/login" element={<LoginForm />} />
+            <Route path="/register" element={<RegisterForm />} />
+            <Route path="/" element={<Navigate to="/login" replace />} />
+          </Routes>
         </main>
       </AuthProvider>
     </BrowserRouter>

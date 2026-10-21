@@ -32,7 +32,15 @@ export const RoomPage = () => {
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
-    const [volume, setVolume] = useState(0.8);
+    // Mobile View Tab ("queue" | "chat" | "info")
+    const [mobileTab, setMobileTab] = useState("queue");
+    const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
+
+    useEffect(() => {
+        const handleResize = () => setIsMobile(window.innerWidth <= 900);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
 
     // 1. Fetch Room Data
     useEffect(() => {
@@ -293,43 +301,106 @@ export const RoomPage = () => {
                 </button>
             </header>
 
-            {/* Main 3-Column Layout */}
-            <div style={{ flex: 1, display: "grid", gridTemplateColumns: "270px 1fr 320px", overflow: "hidden" }}>
-                
-                {/* Column 1: Left Sidebar */}
-                <RoomSidebar 
-                    roomCode={roomCode}
-                    members={room?.member || []}
-                    user={user}
-                    permission={permission}
-                    setPermission={setPermission}
-                />
+            {/* Mobile Tab Switcher (Visible on <= 900px) */}
+            {isMobile && (
+                <div className="mobile-room-tabs">
+                    <button 
+                        type="button"
+                        onClick={() => setMobileTab("queue")} 
+                        className={`mobile-room-tab-btn ${mobileTab === "queue" ? "active" : ""}`}
+                    >
+                        Songs ({tracks.length})
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={() => setMobileTab("chat")} 
+                        className={`mobile-room-tab-btn ${mobileTab === "chat" ? "active" : ""}`}
+                    >
+                        Chat {messages.length > 0 && `(${messages.length})`}
+                    </button>
+                    <button 
+                        type="button"
+                        onClick={() => setMobileTab("info")} 
+                        className={`mobile-room-tab-btn ${mobileTab === "info" ? "active" : ""}`}
+                    >
+                        Room Info
+                    </button>
+                </div>
+            )}
 
-                {/* Column 2: Center Songs & Queue */}
-                <SongQueue 
-                    tracks={tracks}
-                    currentTrackIndex={currentTrackIndex}
-                    isPlaying={isPlaying}
-                    onSelectTrack={(idx) => { 
-                        setCurrentTrackIndex(idx); 
-                        setIsPlaying(true); 
-                        if (tracks[idx]) {
-                            emitTrackChange(idx, tracks[idx]);
-                            emitPlay(tracks[idx], 0);
-                        }
-                    }}
-                    onAddTrack={handleAddTrack}
-                    onPlayNow={handlePlayNow}
-                />
+            {/* Main Area: Full width active tab on Mobile / 3-Column on Desktop */}
+            {isMobile ? (
+                <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                    {mobileTab === "queue" && (
+                        <SongQueue 
+                            tracks={tracks}
+                            currentTrackIndex={currentTrackIndex}
+                            isPlaying={isPlaying}
+                            onSelectTrack={(idx) => { 
+                                setCurrentTrackIndex(idx); 
+                                setIsPlaying(true); 
+                                if (tracks[idx]) {
+                                    emitTrackChange(idx, tracks[idx]);
+                                    emitPlay(tracks[idx], 0);
+                                }
+                            }}
+                            onAddTrack={handleAddTrack}
+                            onPlayNow={handlePlayNow}
+                        />
+                    )}
+                    {mobileTab === "chat" && (
+                        <ChatBox 
+                            messages={messages}
+                            onSendMessage={sendMessage}
+                            currentUser={user}
+                        />
+                    )}
+                    {mobileTab === "info" && (
+                        <RoomSidebar 
+                            roomCode={roomCode}
+                            members={room?.member || []}
+                            user={user}
+                            permission={permission}
+                            setPermission={setPermission}
+                        />
+                    )}
+                </div>
+            ) : (
+                <div className="room-main-grid">
+                    {/* Column 1: Left Sidebar */}
+                    <RoomSidebar 
+                        roomCode={roomCode}
+                        members={room?.member || []}
+                        user={user}
+                        permission={permission}
+                        setPermission={setPermission}
+                    />
 
-                {/* Column 3: Right Live Chat */}
-                <ChatBox 
-                    messages={messages}
-                    onSendMessage={sendMessage}
-                    currentUser={user}
-                />
+                    {/* Column 2: Center Songs & Queue */}
+                    <SongQueue 
+                        tracks={tracks}
+                        currentTrackIndex={currentTrackIndex}
+                        isPlaying={isPlaying}
+                        onSelectTrack={(idx) => { 
+                            setCurrentTrackIndex(idx); 
+                            setIsPlaying(true); 
+                            if (tracks[idx]) {
+                                emitTrackChange(idx, tracks[idx]);
+                                emitPlay(tracks[idx], 0);
+                            }
+                        }}
+                        onAddTrack={handleAddTrack}
+                        onPlayNow={handlePlayNow}
+                    />
 
-            </div>
+                    {/* Column 3: Right Live Chat */}
+                    <ChatBox 
+                        messages={messages}
+                        onSendMessage={sendMessage}
+                        currentUser={user}
+                    />
+                </div>
+            )}
 
             {/* Bottom Persistent Audio Player Bar */}
             <PlayerBar 

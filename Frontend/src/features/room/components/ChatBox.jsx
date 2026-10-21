@@ -60,14 +60,14 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
             </div>
 
             {/* Chat Input */}
-            <form onSubmit={handleSubmit} style={{ padding: "14px 16px", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
+            <form onSubmit={handleSubmit} style={{ padding: "12px 14px", borderTop: "1px solid rgba(255, 255, 255, 0.06)", display: "flex", gap: "8px", alignItems: "center" }}>
                 <input 
                     type="text" 
-                    placeholder="Message"
+                    placeholder="Message..."
                     value={chatInput}
                     onChange={(e) => setChatInput(e.target.value)}
                     style={{ 
-                        width: "100%", 
+                        flex: 1, 
                         background: "#12141a", 
                         border: "1px solid rgba(255, 255, 255, 0.08)", 
                         borderRadius: "8px", 
@@ -77,6 +77,24 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
                         fontSize: "0.85rem" 
                     }}
                 />
+                <button
+                    type="submit"
+                    disabled={!chatInput.trim()}
+                    style={{
+                        background: chatInput.trim() ? "linear-gradient(135deg, #00f0ff 0%, #0099ff 100%)" : "#1f2430",
+                        color: chatInput.trim() ? "#05070f" : "#6b7280",
+                        border: "none",
+                        borderRadius: "8px",
+                        padding: "10px 16px",
+                        fontSize: "0.82rem",
+                        fontWeight: 700,
+                        cursor: chatInput.trim() ? "pointer" : "default",
+                        transition: "all 0.2s ease",
+                        whiteSpace: "nowrap"
+                    }}
+                >
+                    Send
+                </button>
             </form>
 
         </aside>

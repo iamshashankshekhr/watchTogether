@@ -18,19 +18,10 @@ const PlayerBar = ({
     };
 
     return (
-        <footer style={{ 
-            height: "68px", 
-            borderTop: "1px solid rgba(255, 255, 255, 0.06)", 
-            background: "#08090c", 
-            display: "grid", 
-            gridTemplateColumns: "240px 1fr 240px", 
-            alignItems: "center", 
-            padding: "0 24px",
-            userSelect: "none"
-        }}>
+        <footer className="player-bar-container">
             
             {/* Left: Current Track Details */}
-            <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+            <div className="player-track-info">
                 {currentTrack?.image ? (
                     <img 
                         src={currentTrack.image} 
@@ -53,7 +44,7 @@ const PlayerBar = ({
             </div>
 
             {/* Center: Controls + Timeline Scrubber */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", maxWidth: "620px", margin: "0 auto", width: "100%" }}>
+            <div className="player-center-controls">
                 
                 {/* Control Buttons: Prev, Play/Pause, Next */}
                 <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
@@ -99,7 +90,7 @@ const PlayerBar = ({
 
                 {/* Timeline Slider with time */}
                 <div style={{ display: "flex", alignItems: "center", gap: "10px", width: "100%" }}>
-                    <span style={{ fontSize: "0.7rem", color: "#6b7280", fontFamily: "var(--font-mono)" }}>
+                    <span style={{ fontSize: "0.7rem", color: "#6b7280", fontFamily: "var(--font-mono)", minWidth: "35px" }}>
                         {formatTime(currentTime)}
                     </span>
                     
@@ -117,15 +108,15 @@ const PlayerBar = ({
                         }}
                     />
 
-                    <span style={{ fontSize: "0.7rem", color: "#6b7280", fontFamily: "var(--font-mono)" }}>
+                    <span style={{ fontSize: "0.7rem", color: "#6b7280", fontFamily: "var(--font-mono)", minWidth: "35px" }}>
                         {formatTime(duration)}
                     </span>
                 </div>
 
             </div>
 
-            {/* Right: Volume Slider */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px" }}>
+            {/* Right: Volume Slider (Desktop) */}
+            <div className="player-volume-control">
                 <span style={{ color: "#6b7280", fontSize: "0.75rem" }}>VOL</span>
                 <input 
                     type="range"

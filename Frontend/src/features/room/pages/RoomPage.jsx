@@ -354,39 +354,28 @@ export const RoomPage = () => {
             )}
 
             {/* Top Header Bar */}
-            <header style={{ 
-                height: "44px", 
-                borderBottom: "1px solid rgba(255, 255, 255, 0.06)", 
-                display: "flex", 
-                alignItems: "center", 
-                justifyContent: "space-between", 
-                padding: "0 20px",
-                fontSize: "0.82rem",
-                color: "#9ca3af",
-                background: "#0c0d12",
-                userSelect: "none"
-            }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <header className="room-top-header">
+                <div className="room-header-left">
+                    <div className="room-header-brand">
                         <img src="/favicon.svg" alt="WatchTogether" style={{ width: "20px", height: "20px" }} />
                         <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
                     </div>
-                    <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
-                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>Room #{roomCode}</span>
-                    <span>{members.length || 1} online</span>
-                    <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
+                    <span className="room-header-divider">|</span>
+                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>#{roomCode}</span>
+                    <span className="room-header-online">{members.length || 1} online</span>
+                    <span className="room-header-divider">|</span>
                     
                     {/* Real-time Ping Display */}
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#10b981", fontSize: "0.75rem" }}>
+                    <div className="room-header-ping" style={{ display: "flex", alignItems: "center", gap: "6px", color: "#10b981", fontSize: "0.75rem" }}>
                         <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
-                        <span>{ping !== null ? `Ping: ${ping}ms` : "Ping: measuring..."}</span>
+                        <span>{ping !== null ? `${ping}ms` : "..."}</span>
                     </div>
                 </div>
 
                 <button 
                     onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
-                    className="btn btn-secondary" 
-                    style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)" }}
+                    className="btn btn-secondary room-header-leave-btn" 
+                    style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)", flexShrink: 0 }}
                 >
                     Leave Room
                 </button>

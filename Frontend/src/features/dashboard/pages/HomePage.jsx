@@ -81,21 +81,23 @@ const HomePage = () => {
         <div style={{ width: '100%', maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '30px' }}>
             
             {/* Top Navbar */}
-            <header className="glass-card" style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <img src="/favicon.svg" alt="WatchTogether Logo" style={{ width: '32px', height: '32px' }} />
-                    <h1 className="text-gradient" style={{ fontSize: '1.4rem' }}>WatchTogether</h1>
+            <header className="glass-card dashboard-header">
+                <div className="dashboard-brand">
+                    <img src="/favicon.svg" alt="WatchTogether Logo" className="dashboard-brand-logo" />
+                    <h1 className="text-gradient dashboard-brand-title">WatchTogether</h1>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className="dashboard-user-actions">
+                    <div className="dashboard-user-badge-wrap">
                         <span className={user?.isGuest ? "badge badge-purple" : "badge badge-cyan"}>
-                            {user?.isGuest ? "Guest" : " Member"}
+                            {user?.isGuest ? "Guest" : "Member"}
                         </span>
-                        <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{user?.name || "Guest"}</span>
+                        <span className="dashboard-username" title={user?.name || "User"}>
+                            {user?.name || "User"}
+                        </span>
                     </div>
 
-                    <button onClick={handleLogout} className="btn btn-secondary" style={{ padding: '8px 16px', fontSize: '0.85rem' }}>
+                    <button onClick={handleLogout} className="btn btn-secondary dashboard-logout-btn">
                         Logout
                     </button>
                 </div>

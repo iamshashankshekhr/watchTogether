@@ -406,3 +406,187 @@ h1, h2, h3, h4 {
     gap: 6px;
   }
 }
+
+/* App Main Layout */
+.app-main-layout {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  width: 100%;
+}
+
+/* Dashboard Top Header */
+.dashboard-header {
+  padding: 14px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.dashboard-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dashboard-brand-logo {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.dashboard-brand-title {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.dashboard-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.dashboard-user-badge-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dashboard-username {
+  font-weight: 600;
+  font-size: 0.95rem;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dashboard-logout-btn {
+  padding: 7px 16px;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Room Page Top Header */
+.room-top-header {
+  height: 44px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 0.82rem;
+  color: #9ca3af;
+  background: #0c0d12;
+  user-select: none;
+  width: 100%;
+  flex-shrink: 0;
+}
+
+.room-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.room-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.room-header-divider {
+  color: rgba(255, 255, 255, 0.15);
+}
+
+.room-header-online {
+  white-space: nowrap;
+}
+
+/* Mobile & Tablet Breakpoint (<= 640px) */
+@media (max-width: 640px) {
+  .app-main-layout {
+    padding: 12px 10px;
+  }
+
+  .dashboard-header {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .dashboard-brand {
+    gap: 6px;
+  }
+
+  .dashboard-brand-logo {
+    width: 24px;
+    height: 24px;
+  }
+
+  .dashboard-brand-title {
+    font-size: 1.05rem;
+  }
+
+  .dashboard-user-actions {
+    gap: 6px;
+  }
+
+  .dashboard-user-badge-wrap {
+    gap: 4px;
+  }
+
+  .dashboard-header .badge {
+    padding: 3px 6px;
+    font-size: 0.68rem;
+  }
+
+  .dashboard-username {
+    font-size: 0.82rem;
+    max-width: 65px;
+  }
+
+  .dashboard-logout-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+
+  .room-top-header {
+    padding: 0 10px;
+  }
+
+  .room-header-left {
+    gap: 8px;
+  }
+
+  .room-header-divider:last-of-type,
+  .room-header-ping {
+    display: none !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .dashboard-brand-title {
+    font-size: 0.95rem;
+  }
+
+  .dashboard-username {
+    display: none;
+  }
+
+  .dashboard-header .badge {
+    padding: 2px 5px;
+  }
+}
+

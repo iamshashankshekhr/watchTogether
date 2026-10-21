@@ -61,6 +61,10 @@ export const RoomPage = () => {
                 }
             } catch (err) {
                 console.error("Room fetch error:", err);
+                if (err?.response?.status === 404) {
+                    alert("This room does not exist or has expired because all members left.");
+                    navigate("/");
+                }
             } finally {
                 setLoading(false);
             }
@@ -69,7 +73,7 @@ export const RoomPage = () => {
         if (roomCode) {
             fetchRoomData();
         }
-    }, [roomCode]);
+    }, [roomCode, navigate]);
 
     // Permissions & Host check
     const hostId = room?.host?._id || room?.host;
@@ -173,7 +177,7 @@ export const RoomPage = () => {
         navigate("/");
     }, [navigate]);
 
-    // Connect Socket Hook
+    // Connect Socket Hook (only connects when room is confirmed in DB)
     const {
         messages,
         sendMessage,
@@ -185,7 +189,7 @@ export const RoomPage = () => {
         emitRemoveTrack,
         emitSetPermission
     } = useRoomSocket({
-        roomCode,
+        roomCode: room?.roomCode,
         user,
         onSyncPlay: handleSyncPlay,
         onSyncPause: handleSyncPause,

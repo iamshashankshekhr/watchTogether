@@ -36,6 +36,9 @@ export const RoomPage = () => {
     const [mobileTab, setMobileTab] = useState("queue");
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
+    // Desktop Show/Hide Chat Panel
+    const [showChat, setShowChat] = useState(true);
+
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth <= 900);
         window.addEventListener("resize", handleResize);
@@ -362,11 +365,13 @@ export const RoomPage = () => {
                             user={user}
                             permission={permission}
                             setPermission={setPermission}
+                            showChat={mobileTab === "chat"}
+                            onToggleChat={() => setMobileTab(mobileTab === "chat" ? "queue" : "chat")}
                         />
                     )}
                 </div>
             ) : (
-                <div className="room-main-grid">
+                <div className="room-main-grid" style={{ gridTemplateColumns: showChat ? "270px 1fr 320px" : "270px 1fr" }}>
                     {/* Column 1: Left Sidebar */}
                     <RoomSidebar 
                         roomCode={roomCode}
@@ -374,6 +379,8 @@ export const RoomPage = () => {
                         user={user}
                         permission={permission}
                         setPermission={setPermission}
+                        showChat={showChat}
+                        onToggleChat={() => setShowChat((prev) => !prev)}
                     />
 
                     {/* Column 2: Center Songs & Queue */}
@@ -393,12 +400,15 @@ export const RoomPage = () => {
                         onPlayNow={handlePlayNow}
                     />
 
-                    {/* Column 3: Right Live Chat */}
-                    <ChatBox 
-                        messages={messages}
-                        onSendMessage={sendMessage}
-                        currentUser={user}
-                    />
+                    {/* Column 3: Right Live Chat (Collapsible) */}
+                    {showChat && (
+                        <ChatBox 
+                            messages={messages}
+                            onSendMessage={sendMessage}
+                            currentUser={user}
+                            onClose={() => setShowChat(false)}
+                        />
+                    )}
                 </div>
             )}
 

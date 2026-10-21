@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const RoomSidebar = ({ roomCode, members = [], user, permission, setPermission, onAddAudio }) => {
+const RoomSidebar = ({ roomCode, members = [], user, permission, setPermission, onAddAudio, showChat = true, onToggleChat }) => {
     const [copied, setCopied] = useState(false);
 
     const handleCopyCode = () => {
@@ -16,7 +16,7 @@ const RoomSidebar = ({ roomCode, members = [], user, permission, setPermission, 
             display: "flex", 
             flexDirection: "column", 
             justifyContent: "space-between",
-            background: "#0c0d12",
+            background: "#0c0d12", 
             height: "100%"
         }}>
             <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
@@ -36,6 +36,41 @@ const RoomSidebar = ({ roomCode, members = [], user, permission, setPermission, 
                         {copied ? "Copied" : "Copy"}
                     </button>
                 </div>
+
+                {/* Hide / Unhide Chat Toggle Button */}
+                <button
+                    type="button"
+                    onClick={onToggleChat}
+                    style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        width: "100%",
+                        background: showChat ? "rgba(0, 240, 255, 0.08)" : "#14161f",
+                        border: showChat ? "1px solid rgba(0, 240, 255, 0.3)" : "1px solid rgba(255, 255, 255, 0.06)",
+                        borderRadius: "8px",
+                        padding: "9px 12px",
+                        color: showChat ? "#00f0ff" : "#9ca3af",
+                        cursor: "pointer",
+                        fontSize: "0.82rem",
+                        fontWeight: 600,
+                        transition: "all 0.2s ease"
+                    }}
+                >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                        <span>Chat Panel</span>
+                    </div>
+                    <span style={{ 
+                        background: showChat ? "rgba(0, 240, 255, 0.2)" : "#1e212a", 
+                        color: showChat ? "#00f0ff" : "#6b7280", 
+                        fontSize: "0.7rem", 
+                        padding: "2px 8px", 
+                        borderRadius: "4px",
+                        fontWeight: 700
+                    }}>
+                        {showChat ? "Hide Chat" : "Show Chat"}
+                    </span>
+                </button>
 
                 {/* Playback Permissions Toggle */}
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>

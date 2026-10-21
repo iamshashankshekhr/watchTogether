@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 
-const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
+const ChatBox = ({ messages = [], onSendMessage, currentUser, onClose }) => {
     const [chatInput, setChatInput] = useState("");
     const messagesEndRef = useRef(null);
 
@@ -28,8 +28,26 @@ const ChatBox = ({ messages = [], onSendMessage, currentUser }) => {
         }}>
             
             {/* Chat Header */}
-            <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255, 255, 255, 0.06)", fontWeight: 600, fontSize: "0.85rem", color: "#e5e7eb" }}>
-                Room Chat
+            <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255, 255, 255, 0.06)", fontWeight: 600, fontSize: "0.85rem", color: "#e5e7eb", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>Room Chat</span>
+                {onClose && (
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        title="Hide chat"
+                        style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "#6b7280",
+                            fontSize: "1rem",
+                            cursor: "pointer",
+                            padding: "2px 6px",
+                            borderRadius: "4px"
+                        }}
+                    >
+                        ✕
+                    </button>
+                )}
             </div>
 
             {/* Chat Messages Body */}

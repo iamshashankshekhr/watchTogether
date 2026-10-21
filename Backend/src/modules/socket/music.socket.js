@@ -50,4 +50,14 @@ export function registerMusicHandler(io, socket) {
             senderName: socket.user?.name
         });
     });
+
+    // 6. Remove Track from Room Queue Event
+    socket.on("music:remove_track", ({ roomCode, trackId }) => {
+        if (!roomCode || !trackId) return;
+        socket.to(roomCode).emit("music:sync_remove_track", {
+            trackId,
+            senderId: socket.user?.id,
+            senderName: socket.user?.name
+        });
+    });
 }

@@ -8,7 +8,8 @@ const PlayerBar = ({
     volume = 0.8, 
     onVolumeChange, 
     onPrev, 
-    onNext 
+    onNext,
+    canControl = true
 }) => {
     const formatTime = (time) => {
         if (!time || isNaN(time)) return "00:00";
@@ -51,29 +52,40 @@ const PlayerBar = ({
                     <button 
                         type="button"
                         onClick={onPrev}
-                        style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.8rem", fontWeight: 700 }}
+                        disabled={!canControl}
+                        title={!canControl ? "Controls locked to Host" : "Previous track"}
+                        style={{ 
+                            background: "transparent", 
+                            border: "none", 
+                            color: canControl ? "#9ca3af" : "#4b5563", 
+                            cursor: canControl ? "pointer" : "not-allowed", 
+                            fontSize: "0.8rem", 
+                            fontWeight: 700 
+                        }}
                     >
                         PREV
                     </button>
                     
-                    {/* Big White Circular Play/Pause */}
+                    {/* Circular Play/Pause */}
                     <button 
                         type="button"
                         onClick={togglePlay}
-                        disabled={!currentTrack}
+                        disabled={!currentTrack || !canControl}
+                        title={!canControl ? "Controls locked to Host" : isPlaying ? "Pause" : "Play"}
                         style={{ 
                             width: "32px", 
                             height: "32px", 
                             borderRadius: "50%", 
-                            background: currentTrack ? "#ffffff" : "#4b5563", 
+                            background: !canControl ? "#4b5563" : currentTrack ? "#ffffff" : "#4b5563", 
                             color: "#000000", 
                             border: "none", 
                             display: "flex", 
                             alignItems: "center", 
                             justifyContent: "center", 
-                            cursor: currentTrack ? "pointer" : "not-allowed",
+                            cursor: (!currentTrack || !canControl) ? "not-allowed" : "pointer",
                             fontSize: "0.85rem",
-                            fontWeight: 900
+                            fontWeight: 900,
+                            opacity: canControl ? 1 : 0.6
                         }}
                     >
                         {isPlaying ? "||" : ">"}
@@ -82,7 +94,16 @@ const PlayerBar = ({
                     <button 
                         type="button"
                         onClick={onNext}
-                        style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.8rem", fontWeight: 700 }}
+                        disabled={!canControl}
+                        title={!canControl ? "Controls locked to Host" : "Next track"}
+                        style={{ 
+                            background: "transparent", 
+                            border: "none", 
+                            color: canControl ? "#9ca3af" : "#4b5563", 
+                            cursor: canControl ? "pointer" : "not-allowed", 
+                            fontSize: "0.8rem", 
+                            fontWeight: 700 
+                        }}
                     >
                         NEXT
                     </button>
@@ -100,11 +121,14 @@ const PlayerBar = ({
                         max={duration || 100}
                         value={currentTime}
                         onChange={onSeek}
+                        disabled={!canControl}
+                        title={!canControl ? "Controls locked to Host" : "Seek track"}
                         style={{ 
                             flex: 1, 
                             accentColor: "#ffffff", 
-                            cursor: "pointer", 
-                            height: "3px" 
+                            cursor: canControl ? "pointer" : "not-allowed", 
+                            height: "3px",
+                            opacity: canControl ? 1 : 0.5
                         }}
                     />
 

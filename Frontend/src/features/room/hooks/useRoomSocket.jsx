@@ -11,6 +11,8 @@ export const useRoomSocket = ({
     onSyncSeek,
     onSyncTrackChange,
     onSyncAddTrack,
+    onSyncRemoveTrack,
+    onPermissionChanged,
     onUserJoined,
     onUserLeft,
     onRoomClosed
@@ -78,6 +80,14 @@ export const useRoomSocket = ({
 
         socket.on("music:sync_add_track", (data) => {
             if (onSyncAddTrack) onSyncAddTrack(data);
+        });
+
+        socket.on("music:sync_remove_track", (data) => {
+            if (onSyncRemoveTrack) onSyncRemoveTrack(data);
+        });
+
+        socket.on("room:permission_changed", (data) => {
+            if (onPermissionChanged) onPermissionChanged(data);
         });
 
         // Member presence listeners
@@ -157,6 +167,24 @@ export const useRoomSocket = ({
         });
     }, [roomCode]);
 
+    // Emit Remove Track from Queue
+    const emitRemoveTrack = useCallback((trackId) => {
+        if (!socketRef.current || !trackId) return;
+        socketRef.current.emit("music:remove_track", {
+            roomCode,
+            trackId
+        });
+    }, [roomCode]);
+
+    // Emit Permission Change (everyone vs admins)
+    const emitSetPermission = useCallback((permission) => {
+        if (!socketRef.current || !permission) return;
+        socketRef.current.emit("room:set_permission", {
+            roomCode,
+            permission
+        });
+    }, [roomCode]);
+
     return {
         isConnected,
         messages,
@@ -166,7 +194,9 @@ export const useRoomSocket = ({
         emitPause,
         emitSeek,
         emitTrackChange,
-        emitAddTrack
+        emitAddTrack,
+        emitRemoveTrack,
+        emitSetPermission
     };
 };
 

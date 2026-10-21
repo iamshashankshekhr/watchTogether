@@ -20,6 +20,7 @@ export const RoomPage = () => {
 
     // Room Details
     const [room, setRoom] = useState(null);
+    const [members, setMembers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [permission, setPermission] = useState("admins");
 
@@ -52,7 +53,12 @@ export const RoomPage = () => {
             try {
                 setLoading(true);
                 const data = await getRoomDetails(roomCode);
-                setRoom(data.room);
+                if (data?.room) {
+                    setRoom(data.room);
+                    if (data.room.member && Array.isArray(data.room.member)) {
+                        setMembers(data.room.member);
+                    }
+                }
             } catch (err) {
                 console.error("Room fetch error:", err);
             } finally {
@@ -64,6 +70,12 @@ export const RoomPage = () => {
             fetchRoomData();
         }
     }, [roomCode]);
+
+    // Permissions & Host check
+    const hostId = room?.host?._id || room?.host;
+    const currentUserId = user?._id || user?.id;
+    const isHost = Boolean(hostId && currentUserId && hostId.toString() === currentUserId.toString());
+    const canControl = permission === "everyone" || isHost;
 
     // Socket Synchronized Callbacks
     const handleSyncPlay = useCallback(({ track, currentTime: syncTime }) => {
@@ -131,6 +143,31 @@ export const RoomPage = () => {
         });
     }, []);
 
+    const handleSyncRemoveTrack = useCallback(({ trackId }) => {
+        if (!trackId) return;
+        setTracks((prev) => prev.filter((t) => t.id !== trackId));
+    }, []);
+
+    const handlePermissionChanged = useCallback(({ permission: newPerm }) => {
+        if (newPerm) setPermission(newPerm);
+    }, []);
+
+    const handleUserJoined = useCallback(({ user: newUser }) => {
+        if (!newUser) return;
+        setMembers((prev) => {
+            const newId = newUser._id || newUser.id;
+            if (!newId) return prev;
+            const exists = prev.some((m) => (m._id || m.id)?.toString() === newId.toString());
+            if (exists) return prev;
+            return [...prev, newUser];
+        });
+    }, []);
+
+    const handleUserLeft = useCallback(({ userId }) => {
+        if (!userId) return;
+        setMembers((prev) => prev.filter((m) => (m._id || m.id)?.toString() !== userId.toString()));
+    }, []);
+
     const handleRoomClosed = useCallback((data) => {
         alert(data?.message || "Room has been closed.");
         navigate("/");
@@ -144,7 +181,9 @@ export const RoomPage = () => {
         emitPause,
         emitSeek,
         emitTrackChange,
-        emitAddTrack
+        emitAddTrack,
+        emitRemoveTrack,
+        emitSetPermission
     } = useRoomSocket({
         roomCode,
         user,
@@ -153,14 +192,22 @@ export const RoomPage = () => {
         onSyncSeek: handleSyncSeek,
         onSyncTrackChange: handleSyncTrackChange,
         onSyncAddTrack: handleSyncAddTrack,
+        onSyncRemoveTrack: handleSyncRemoveTrack,
+        onPermissionChanged: handlePermissionChanged,
+        onUserJoined: handleUserJoined,
+        onUserLeft: handleUserLeft,
         onRoomClosed: handleRoomClosed
     });
 
     const currentTrack = tracks[currentTrackIndex] || null;
 
-    // Audio Handlers (with broadcast sync)
+    // Audio Handlers (with broadcast sync & host permission checks)
     const togglePlay = () => {
         if (!audioRef.current || tracks.length === 0) return;
+        if (!canControl) {
+            alert("Playback controls are restricted to Host Only.");
+            return;
+        }
         if (isPlaying) {
             audioRef.current.pause();
             setIsPlaying(false);
@@ -173,6 +220,7 @@ export const RoomPage = () => {
     };
 
     const handleSeek = (e) => {
+        if (!canControl) return;
         const newTime = parseFloat(e.target.value);
         if (audioRef.current) {
             audioRef.current.currentTime = newTime;
@@ -194,7 +242,39 @@ export const RoomPage = () => {
         emitAddTrack(newTrack);
     };
 
+    const handleRemoveTrack = (trackId) => {
+        if (!canControl) {
+            alert("Playback controls are restricted to Host Only.");
+            return;
+        }
+        setTracks((prev) => prev.filter((t) => t.id !== trackId));
+        emitRemoveTrack(trackId);
+    };
+
+    const handlePermissionChange = (newPerm) => {
+        if (!isHost) return;
+        setPermission(newPerm);
+        emitSetPermission(newPerm);
+    };
+
+    const handleSelectTrack = (idx) => {
+        if (!canControl) {
+            alert("Playback controls are restricted to Host Only.");
+            return;
+        }
+        setCurrentTrackIndex(idx);
+        setIsPlaying(true);
+        if (tracks[idx]) {
+            emitTrackChange(idx, tracks[idx]);
+            emitPlay(tracks[idx], 0);
+        }
+    };
+
     const handlePlayNow = (track) => {
+        if (!canControl) {
+            alert("Playback controls are restricted to Host Only.");
+            return;
+        }
         setTracks((prev) => {
             const existingIdx = prev.findIndex((t) => t.id === track.id);
             if (existingIdx !== -1) {
@@ -217,7 +297,7 @@ export const RoomPage = () => {
     };
 
     const handlePrev = () => {
-        if (tracks.length === 0) return;
+        if (tracks.length === 0 || !canControl) return;
         const newIdx = currentTrackIndex > 0 ? currentTrackIndex - 1 : tracks.length - 1;
         setCurrentTrackIndex(newIdx);
         setIsPlaying(true);
@@ -228,7 +308,7 @@ export const RoomPage = () => {
     };
 
     const handleNext = () => {
-        if (tracks.length === 0) return;
+        if (tracks.length === 0 || !canControl) return;
         const newIdx = currentTrackIndex < tracks.length - 1 ? currentTrackIndex + 1 : 0;
         setCurrentTrackIndex(newIdx);
         setIsPlaying(true);
@@ -286,7 +366,7 @@ export const RoomPage = () => {
                     <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
                     <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
                     <span style={{ color: "#e5e7eb", fontWeight: 600 }}>Room #{roomCode}</span>
-                    <span>{room?.member?.length || 1} online</span>
+                    <span>{members.length || 1} online</span>
                     <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
                     
                     {/* Real-time Ping Display */}
@@ -340,16 +420,10 @@ export const RoomPage = () => {
                             tracks={tracks}
                             currentTrackIndex={currentTrackIndex}
                             isPlaying={isPlaying}
-                            onSelectTrack={(idx) => { 
-                                setCurrentTrackIndex(idx); 
-                                setIsPlaying(true); 
-                                if (tracks[idx]) {
-                                    emitTrackChange(idx, tracks[idx]);
-                                    emitPlay(tracks[idx], 0);
-                                }
-                            }}
+                            onSelectTrack={handleSelectTrack}
                             onAddTrack={handleAddTrack}
                             onPlayNow={handlePlayNow}
+                            onRemoveTrack={canControl ? handleRemoveTrack : undefined}
                         />
                     )}
                     {mobileTab === "chat" && (
@@ -362,10 +436,12 @@ export const RoomPage = () => {
                     {mobileTab === "info" && (
                         <RoomSidebar 
                             roomCode={roomCode}
-                            members={room?.member || []}
+                            members={members}
                             user={user}
+                            hostId={hostId}
+                            isHost={isHost}
                             permission={permission}
-                            setPermission={setPermission}
+                            onPermissionChange={handlePermissionChange}
                             showChat={mobileTab === "chat"}
                             onToggleChat={() => setMobileTab(mobileTab === "chat" ? "queue" : "chat")}
                         />
@@ -376,10 +452,12 @@ export const RoomPage = () => {
                     {/* Column 1: Left Sidebar */}
                     <RoomSidebar 
                         roomCode={roomCode}
-                        members={room?.member || []}
+                        members={members}
                         user={user}
+                        hostId={hostId}
+                        isHost={isHost}
                         permission={permission}
-                        setPermission={setPermission}
+                        onPermissionChange={handlePermissionChange}
                         showChat={showChat}
                         onToggleChat={() => setShowChat((prev) => !prev)}
                     />
@@ -389,16 +467,10 @@ export const RoomPage = () => {
                         tracks={tracks}
                         currentTrackIndex={currentTrackIndex}
                         isPlaying={isPlaying}
-                        onSelectTrack={(idx) => { 
-                            setCurrentTrackIndex(idx); 
-                            setIsPlaying(true); 
-                            if (tracks[idx]) {
-                                emitTrackChange(idx, tracks[idx]);
-                                emitPlay(tracks[idx], 0);
-                            }
-                        }}
+                        onSelectTrack={handleSelectTrack}
                         onAddTrack={handleAddTrack}
                         onPlayNow={handlePlayNow}
+                        onRemoveTrack={canControl ? handleRemoveTrack : undefined}
                     />
 
                     {/* Column 3: Right Live Chat (Collapsible) */}
@@ -425,6 +497,7 @@ export const RoomPage = () => {
                 onVolumeChange={handleVolume}
                 onPrev={handlePrev}
                 onNext={handleNext}
+                canControl={canControl}
             />
 
         </div>

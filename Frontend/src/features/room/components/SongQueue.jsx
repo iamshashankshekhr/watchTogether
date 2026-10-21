@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { searchMusic } from "../services/musicService";
 
-const SongQueue = ({ tracks = [], currentTrackIndex = 0, isPlaying = false, onSelectTrack, onAddTrack, onPlayNow }) => {
+const SongQueue = ({ tracks = [], currentTrackIndex = 0, isPlaying = false, onSelectTrack, onAddTrack, onPlayNow, onRemoveTrack }) => {
     const [searchQuery, setSearchQuery] = useState("");
     const [searchResults, setSearchResults] = useState([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -334,9 +334,32 @@ const SongQueue = ({ tracks = [], currentTrackIndex = 0, isPlaying = false, onSe
                                         </div>
                                     </div>
                                 </div>
-                                <span style={{ fontSize: "0.75rem", color: "#6b7280", fontFamily: "var(--font-mono)" }}>
-                                    {t.duration || "--:--"}
-                                </span>
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                    <span style={{ fontSize: "0.75rem", color: "#6b7280", fontFamily: "var(--font-mono)" }}>
+                                        {t.duration || "--:--"}
+                                    </span>
+                                    {onRemoveTrack && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onRemoveTrack(t.id);
+                                            }}
+                                            title="Remove from queue"
+                                            style={{
+                                                background: "transparent",
+                                                border: "none",
+                                                color: "#ef4444",
+                                                cursor: "pointer",
+                                                fontSize: "0.85rem",
+                                                padding: "2px 6px",
+                                                borderRadius: "4px"
+                                            }}
+                                        >
+                                            ✕
+                                        </button>
+                                    )}
+                                </div>
                             </div>
                         ))}
                     </div>

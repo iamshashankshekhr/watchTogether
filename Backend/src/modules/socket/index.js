@@ -56,6 +56,12 @@ export function initializeSocket(server) {
       socket.currentRoom = null;
     });
 
+    // Handle host updating playback permissions (everyone vs admins)
+    socket.on("room:set_permission", ({ roomCode, permission }) => {
+      if (!roomCode || !permission) return;
+      socket.to(roomCode).emit("room:permission_changed", { permission });
+    });
+
     // Register video synchronization event handlers
     registerVideoHandler(io, socket);
 

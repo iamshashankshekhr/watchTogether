@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getRoomDetails, leaveRoom } from "../services/RoomService";
+import { getRoomDetails, leaveRoom } from "../services/roomService";
 import { useAuth } from "../../../context/AuthContext";
 import usePing from "../hooks/usePing";
 import useRoomSocket from "../hooks/useRoomSocket";

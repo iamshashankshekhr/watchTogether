@@ -2,7 +2,7 @@ import { Server } from "socket.io";
 import { socketMiddleware } from "./socket.middleware.js";
 import { registerVideoHandler } from "./video.socket.js";
 import { registerChatHandler } from "./chat.socket.js";
-import { registerMusicHandler } from "./music.socket.js";
+import { registerMusicHandler, getRoomMusicState, getCalculatedPlayback, cleanupRoomMusicState } from "./music.socket.js";
 import roomModel from "../room/room.model.js";
 
 let io = null;
@@ -47,10 +47,21 @@ export function initializeSocket(server) {
       socket.join(roomCode);
       socket.currentRoom = roomCode;
 
-      // Broadcast to other room members that a new user joined
+      // 1. Immediately send current room playback & queue state to the joining user
+      const currentPlayback = getCalculatedPlayback(roomCode);
+      if (currentPlayback) {
+        socket.emit("music:initial_state", currentPlayback);
+      }
+
+      // 2. Broadcast to other room members that a new user joined
       socket.to(roomCode).emit("room:user_joined", {
         user: socket.user,
         socketId: socket.id
+      });
+
+      // 3. Request live accurate sync from existing active members (e.g. host)
+      socket.to(roomCode).emit("room:request_state_sync", {
+        targetSocketId: socket.id
       });
     });
 
@@ -69,6 +80,8 @@ export function initializeSocket(server) {
     // Handle host updating playback permissions (everyone vs admins)
     socket.on("room:set_permission", ({ roomCode, permission }) => {
       if (!roomCode || !permission) return;
+      const state = getRoomMusicState(roomCode);
+      if (state) state.permission = permission;
       socket.to(roomCode).emit("room:permission_changed", { permission });
     });
 
@@ -106,6 +119,7 @@ export function initializeSocket(server) {
             // If no members are left in the room, delete from database!
             if (updatedRoom && (!updatedRoom.member || updatedRoom.member.length === 0)) {
               await roomModel.findByIdAndDelete(updatedRoom._id);
+              cleanupRoomMusicState(roomCode);
               console.log(`Room ${roomCode} deleted from database (all members disconnected).`);
             } else if (updatedRoom && updatedRoom.host.toString() === userId.toString()) {
               // If host left, reassign host to the next remaining member

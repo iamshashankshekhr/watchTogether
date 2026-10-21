@@ -17,6 +17,9 @@ export const RoomPage = () => {
     const { user } = useAuth();
 
     const audioRef = useRef(null);
+    const pendingSeekTimeRef = useRef(null);
+    const emitRespondRef = useRef(null);
+    const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
     // Room Details
     const [room, setRoom] = useState(null);
@@ -80,6 +83,47 @@ export const RoomPage = () => {
     const currentUserId = user?._id || user?.id;
     const isHost = Boolean(hostId && currentUserId && hostId.toString() === currentUserId.toString());
     const canControl = permission === "everyone" || isHost;
+
+    // Initial Room State Synchronization (Receives full queue + current playback time from server/host)
+    const handleInitialSync = useCallback((syncData) => {
+        if (!syncData) return;
+        console.log("Synchronizing Room State with Server/Host:", syncData);
+
+        // 1. Synchronize Room Queue
+        if (Array.isArray(syncData.tracks) && syncData.tracks.length > 0) {
+            setTracks(syncData.tracks);
+        }
+
+        // 2. Synchronize Room Permission
+        if (syncData.permission) {
+            setPermission(syncData.permission);
+        }
+
+        // 3. Synchronize Track Index & Playback Timeline
+        const targetTrackIndex = typeof syncData.currentTrackIndex === "number" ? syncData.currentTrackIndex : 0;
+        setCurrentTrackIndex(targetTrackIndex);
+
+        const targetTime = typeof syncData.currentTime === "number" ? syncData.currentTime : 0;
+        pendingSeekTimeRef.current = targetTime;
+        setCurrentTime(targetTime);
+
+        if (syncData.isPlaying) {
+            setIsPlaying(true);
+            if (audioRef.current) {
+                audioRef.current.currentTime = targetTime;
+                audioRef.current.play().catch((err) => {
+                    console.warn("Autoplay needs user interaction first:", err);
+                    setAutoplayBlocked(true);
+                });
+            }
+        } else {
+            setIsPlaying(false);
+            if (audioRef.current) {
+                audioRef.current.currentTime = targetTime;
+                audioRef.current.pause();
+            }
+        }
+    }, []);
 
     // Socket Synchronized Callbacks
     const handleSyncPlay = useCallback(({ track, currentTime: syncTime }) => {
@@ -187,10 +231,25 @@ export const RoomPage = () => {
         emitTrackChange,
         emitAddTrack,
         emitRemoveTrack,
-        emitSetPermission
+        emitSetPermission,
+        emitRespondStateSync
     } = useRoomSocket({
         roomCode: room?.roomCode,
         user,
+        onInitialSync: handleInitialSync,
+        onRequestStateSync: (targetSocketId) => {
+            if (emitRespondRef.current) {
+                const currentAudioTime = audioRef.current?.currentTime ?? currentTime ?? 0;
+                emitRespondRef.current(targetSocketId, {
+                    tracks,
+                    currentTrackIndex,
+                    currentTrack: tracks[currentTrackIndex] || null,
+                    isPlaying,
+                    currentTime: currentAudioTime,
+                    permission
+                });
+            }
+        },
         onSyncPlay: handleSyncPlay,
         onSyncPause: handleSyncPause,
         onSyncSeek: handleSyncSeek,
@@ -202,6 +261,11 @@ export const RoomPage = () => {
         onUserLeft: handleUserLeft,
         onRoomClosed: handleRoomClosed
     });
+
+    // Keep emitRespondRef updated
+    useEffect(() => {
+        emitRespondRef.current = emitRespondStateSync;
+    }, [emitRespondStateSync]);
 
     const currentTrack = tracks[currentTrackIndex] || null;
 
@@ -346,7 +410,22 @@ export const RoomPage = () => {
                     ref={audioRef}
                     src={currentTrack.src}
                     onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
-                    onLoadedMetadata={() => setDuration(audioRef.current?.duration || 0)}
+                    onLoadedMetadata={() => {
+                        if (audioRef.current) {
+                            setDuration(audioRef.current.duration || 0);
+                            if (pendingSeekTimeRef.current !== null) {
+                                audioRef.current.currentTime = pendingSeekTimeRef.current;
+                                setCurrentTime(pendingSeekTimeRef.current);
+                                pendingSeekTimeRef.current = null;
+                                if (isPlaying) {
+                                    audioRef.current.play().catch((err) => {
+                                        console.warn("Autoplay blocked by browser until user gesture:", err);
+                                        setAutoplayBlocked(true);
+                                    });
+                                }
+                            }
+                        }
+                    }}
                     onEnded={() => {
                         handleNext();
                     }}
@@ -380,6 +459,32 @@ export const RoomPage = () => {
                     Leave Room
                 </button>
             </header>
+
+            {/* Browser Autoplay Notification Banner */}
+            {autoplayBlocked && (
+                <div 
+                    onClick={() => {
+                        if (audioRef.current) {
+                            audioRef.current.play().then(() => {
+                                setAutoplayBlocked(false);
+                            }).catch(console.error);
+                        }
+                    }}
+                    style={{
+                        background: "rgba(0, 240, 255, 0.12)",
+                        borderBottom: "1px solid var(--neon-cyan)",
+                        padding: "8px 16px",
+                        textAlign: "center",
+                        fontSize: "0.85rem",
+                        color: "var(--neon-cyan)",
+                        cursor: "pointer",
+                        userSelect: "none",
+                        fontWeight: 600
+                    }}
+                >
+                    Audio is synchronized with the room. Click here to enable audio playback.
+                </div>
+            )}
 
             {/* Mobile Tab Switcher (Visible on <= 900px) */}
             {isMobile && (

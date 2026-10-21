@@ -1,10 +1,83 @@
+// In-memory room music playback & queue state storage
+// Map<roomCode, { tracks, currentTrackIndex, currentTrack, isPlaying, currentTime, lastUpdated, permission }>
+const roomMusicStates = new Map();
+
+/**
+ * Returns or initializes the state for a given room
+ */
+export function getRoomMusicState(roomCode) {
+    if (!roomCode) return null;
+    const code = roomCode.toString().toUpperCase();
+    if (!roomMusicStates.has(code)) {
+        roomMusicStates.set(code, {
+            tracks: [],
+            currentTrackIndex: 0,
+            currentTrack: null,
+            isPlaying: false,
+            currentTime: 0,
+            lastUpdated: Date.now(),
+            permission: "admins"
+        });
+    }
+    return roomMusicStates.get(code);
+}
+
+/**
+ * Calculates the exact playback timestamp taking elapsed time into account
+ */
+export function getCalculatedPlayback(roomCode) {
+    if (!roomCode) return null;
+    const code = roomCode.toString().toUpperCase();
+    const state = getRoomMusicState(code);
+    if (!state) return null;
+
+    let exactTime = state.currentTime || 0;
+    if (state.isPlaying && state.lastUpdated) {
+        const elapsed = (Date.now() - state.lastUpdated) / 1000;
+        exactTime += elapsed;
+    }
+
+    return {
+        tracks: state.tracks,
+        currentTrackIndex: state.currentTrackIndex,
+        currentTrack: state.currentTrack,
+        isPlaying: state.isPlaying,
+        currentTime: exactTime,
+        permission: state.permission
+    };
+}
+
+/**
+ * Clean up room state when all users leave or room closes
+ */
+export function cleanupRoomMusicState(roomCode) {
+    if (!roomCode) return;
+    roomMusicStates.delete(roomCode.toString().toUpperCase());
+}
+
 export function registerMusicHandler(io, socket) {
     // 1. Play Event
     socket.on("music:play", ({ roomCode, track, currentTime }) => {
         if (!roomCode) return;
+        const state = getRoomMusicState(roomCode);
+        state.isPlaying = true;
+        state.currentTime = typeof currentTime === "number" ? currentTime : 0;
+        state.lastUpdated = Date.now();
+
+        if (track) {
+            state.currentTrack = track;
+            const idx = state.tracks.findIndex((t) => t.id === track.id);
+            if (idx !== -1) {
+                state.currentTrackIndex = idx;
+            } else {
+                state.tracks.push(track);
+                state.currentTrackIndex = state.tracks.length - 1;
+            }
+        }
+
         socket.to(roomCode).emit("music:sync_play", {
-            track,
-            currentTime: currentTime || 0,
+            track: state.currentTrack,
+            currentTime: state.currentTime,
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
@@ -13,8 +86,13 @@ export function registerMusicHandler(io, socket) {
     // 2. Pause Event
     socket.on("music:pause", ({ roomCode, currentTime }) => {
         if (!roomCode) return;
+        const state = getRoomMusicState(roomCode);
+        state.isPlaying = false;
+        state.currentTime = typeof currentTime === "number" ? currentTime : state.currentTime;
+        state.lastUpdated = Date.now();
+
         socket.to(roomCode).emit("music:sync_pause", {
-            currentTime: currentTime || 0,
+            currentTime: state.currentTime,
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
@@ -23,8 +101,12 @@ export function registerMusicHandler(io, socket) {
     // 3. Seek Timeline Event
     socket.on("music:seek", ({ roomCode, currentTime }) => {
         if (!roomCode) return;
+        const state = getRoomMusicState(roomCode);
+        state.currentTime = typeof currentTime === "number" ? currentTime : 0;
+        state.lastUpdated = Date.now();
+
         socket.to(roomCode).emit("music:sync_seek", {
-            currentTime: currentTime || 0,
+            currentTime: state.currentTime,
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
@@ -33,9 +115,31 @@ export function registerMusicHandler(io, socket) {
     // 4. Change Current Track Index Event
     socket.on("music:change_track", ({ roomCode, trackIndex, track }) => {
         if (!roomCode) return;
+        const state = getRoomMusicState(roomCode);
+        if (typeof trackIndex === "number") {
+            state.currentTrackIndex = trackIndex;
+        }
+
+        if (track) {
+            state.currentTrack = track;
+            const idx = state.tracks.findIndex((t) => t.id === track.id);
+            if (idx !== -1) {
+                state.currentTrackIndex = idx;
+            } else {
+                state.tracks.push(track);
+                state.currentTrackIndex = state.tracks.length - 1;
+            }
+        } else if (state.tracks[state.currentTrackIndex]) {
+            state.currentTrack = state.tracks[state.currentTrackIndex];
+        }
+
+        state.currentTime = 0;
+        state.isPlaying = true;
+        state.lastUpdated = Date.now();
+
         socket.to(roomCode).emit("music:sync_track_change", {
-            trackIndex,
-            track,
+            trackIndex: state.currentTrackIndex,
+            track: state.currentTrack,
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
@@ -44,6 +148,16 @@ export function registerMusicHandler(io, socket) {
     // 5. Add New Track to Room Queue Event
     socket.on("music:add_track", ({ roomCode, track }) => {
         if (!roomCode || !track) return;
+        const state = getRoomMusicState(roomCode);
+        const exists = state.tracks.some((t) => t.id === track.id);
+        if (!exists) {
+            state.tracks.push(track);
+        }
+        if (!state.currentTrack && state.tracks.length > 0) {
+            state.currentTrack = state.tracks[0];
+            state.currentTrackIndex = 0;
+        }
+
         socket.to(roomCode).emit("music:sync_add_track", {
             track,
             senderId: socket.user?.id,
@@ -54,10 +168,45 @@ export function registerMusicHandler(io, socket) {
     // 6. Remove Track from Room Queue Event
     socket.on("music:remove_track", ({ roomCode, trackId }) => {
         if (!roomCode || !trackId) return;
+        const state = getRoomMusicState(roomCode);
+        state.tracks = state.tracks.filter((t) => t.id !== trackId);
+        if (state.currentTrackIndex >= state.tracks.length) {
+            state.currentTrackIndex = Math.max(0, state.tracks.length - 1);
+            state.currentTrack = state.tracks[state.currentTrackIndex] || null;
+        }
+
         socket.to(roomCode).emit("music:sync_remove_track", {
             trackId,
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
+    });
+
+    // 7. Respond to State Sync Request (from existing active member to newcomer)
+    socket.on("music:respond_state_sync", ({ targetSocketId, state }) => {
+        if (!targetSocketId || !state) return;
+
+        // Also update server cache with host's state
+        if (socket.currentRoom) {
+            const roomState = getRoomMusicState(socket.currentRoom);
+            if (Array.isArray(state.tracks) && state.tracks.length > 0) {
+                roomState.tracks = state.tracks;
+            }
+            if (typeof state.currentTrackIndex === "number") {
+                roomState.currentTrackIndex = state.currentTrackIndex;
+            }
+            if (state.currentTrack) {
+                roomState.currentTrack = state.currentTrack;
+            }
+            if (typeof state.isPlaying === "boolean") {
+                roomState.isPlaying = state.isPlaying;
+            }
+            if (typeof state.currentTime === "number") {
+                roomState.currentTime = state.currentTime;
+                roomState.lastUpdated = Date.now();
+            }
+        }
+
+        io.to(targetSocketId).emit("music:initial_state", state);
     });
 }

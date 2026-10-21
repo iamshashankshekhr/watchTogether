@@ -5,6 +5,8 @@ import { SOCKET_URL } from "../../../config/appConfig";
 export const useRoomSocket = ({
     roomCode,
     user,
+    onInitialSync,
+    onRequestStateSync,
     onSyncPlay,
     onSyncPause,
     onSyncSeek,
@@ -53,6 +55,15 @@ export const useRoomSocket = ({
 
         socket.on("disconnect", () => {
             setIsConnected(false);
+        });
+
+        // Initial Room State & Live Sync Listeners
+        socket.on("music:initial_state", (data) => {
+            if (onInitialSync) onInitialSync(data);
+        });
+
+        socket.on("room:request_state_sync", ({ targetSocketId }) => {
+            if (onRequestStateSync) onRequestStateSync(targetSocketId);
         });
 
         // Live Chat Message
@@ -184,6 +195,15 @@ export const useRoomSocket = ({
         });
     }, [roomCode]);
 
+    // Emit live state sync response to a target socket that just joined
+    const emitRespondStateSync = useCallback((targetSocketId, state) => {
+        if (!socketRef.current || !targetSocketId || !state) return;
+        socketRef.current.emit("music:respond_state_sync", {
+            targetSocketId,
+            state
+        });
+    }, []);
+
     return {
         isConnected,
         messages,
@@ -195,7 +215,8 @@ export const useRoomSocket = ({
         emitTrackChange,
         emitAddTrack,
         emitRemoveTrack,
-        emitSetPermission
+        emitSetPermission,
+        emitRespondStateSync
     };
 };
 

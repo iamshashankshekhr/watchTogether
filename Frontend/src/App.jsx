@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import LoginForm from './features/auth/component/LoginForm';
 import RegisterForm from './features/auth/component/RegisterForm';
+import HomePage from './features/dashboard/pages/HomePage';
 
 function App() {
   return (
@@ -15,9 +16,11 @@ function App() {
           padding: '20px' 
         }}>
           <Routes>
+            <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginForm />} />
             <Route path="/register" element={<RegisterForm />} />
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </AuthProvider>

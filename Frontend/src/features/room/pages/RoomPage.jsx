@@ -13,50 +13,50 @@ export const RoomPage = () => {
     // Room Data State
     const [room, setRoom] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [copied, setCopied] = useState(false);
 
     // Audio Playback States
     const [isPlaying, setIsPlaying] = useState(false);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [volume, setVolume] = useState(0.8);
-    const [permission, setPermission] = useState("admins"); // 'everyone' or 'admins'
-    const [activeTab, setActiveTab] = useState("chat");
+    const [permission, setPermission] = useState("admins");
 
-    // Tracks / Queue
+    // Tracks & Queue
     const [searchQuery, setSearchQuery] = useState("");
     const [tracks, setTracks] = useState([]);
     const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
 
-    // Chat
+    // Live Chat State
     const [messages, setMessages] = useState([]);
     const [chatInput, setChatInput] = useState("");
 
-    // Default tracks for "Load default tracks" button
+    // Default tracks for testing
     const defaultPlaylist = [
         {
             id: 1,
-            title: "Synthwave Sunset",
-            artist: "CyberBeats",
+            title: "Midnight Drive",
+            artist: "Synthwave Vibes",
             duration: "03:45",
             src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
         },
         {
             id: 2,
-            title: "Midnight Chill Session",
-            artist: "Lofi City",
+            title: "Lofi Chill Beats",
+            artist: "Study Sessions",
             duration: "04:12",
             src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
         },
         {
             id: 3,
-            title: "Neon Horizon",
-            artist: "Aura Sound",
+            title: "Cyber Horizon",
+            artist: "Future Bass",
             duration: "03:20",
             src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3"
         }
     ];
 
-    // Fetch Room Details
+    // Load Room Details on Mount
     useEffect(() => {
         const fetchRoomData = async () => {
             try {
@@ -116,12 +116,23 @@ export const RoomPage = () => {
         setIsPlaying(false);
     };
 
+    const handleCopyCode = () => {
+        navigator.clipboard.writeText(roomCode);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    };
+
     const handleSendMessage = (e) => {
         e.preventDefault();
         if (!chatInput.trim()) return;
         setMessages((prev) => [
             ...prev,
-            { id: Date.now(), sender: user?.name || "You", text: chatInput.trim(), time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+            { 
+                id: Date.now(), 
+                sender: user?.name || "You", 
+                text: chatInput.trim(), 
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) 
+            }
         ]);
         setChatInput("");
     };
@@ -152,75 +163,80 @@ export const RoomPage = () => {
 
             {/* 1. TOP HEADER BAR */}
             <header style={{ 
-                height: "40px", 
+                height: "44px", 
                 borderBottom: "1px solid rgba(255, 255, 255, 0.06)", 
                 display: "flex", 
                 alignItems: "center", 
                 justifyContent: "space-between", 
-                padding: "0 16px",
-                fontSize: "0.78rem",
+                padding: "0 20px",
+                fontSize: "0.82rem",
                 color: "#9ca3af",
-                background: "#0a0b0e",
+                background: "#0c0d12",
                 userSelect: "none"
             }}>
-                {/* Left Header info */}
-                <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#10b981", fontWeight: 600 }}>
-                        <span>👑</span>
-                        <span style={{ color: "#f3f4f6" }}>Beatsync</span>
+                {/* Left Brand and Room Stats */}
+                <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, color: "#f3f4f6", fontSize: "0.95rem" }}>
+                        <span style={{ color: "var(--neon-cyan)" }}>WatchTogether</span>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                        <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
-                        <span>16/16</span>
-                    </div>
-
-                    <span># {roomCode}</span>
-                    <span>👤 {room?.member?.length || 1} user</span>
                     <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
-                    <span style={{ color: "#6b7280" }}>Offset: -20.51ms &nbsp; RTT: 332.30ms &nbsp; OL: 0ms</span>
+
+                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>Room #{roomCode}</span>
+                    <span>{room?.member?.length || 1} online</span>
+
+                    <span style={{ color: "rgba(255, 255, 255, 0.15)" }}>|</span>
+
+                    {/* Simple Ping */}
+                    <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#10b981", fontSize: "0.75rem" }}>
+                        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
+                        <span>Ping: 24ms</span>
+                    </div>
                 </div>
 
-                {/* Right Header icons */}
-                <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-                    <button onClick={() => { leaveRoom(roomCode); navigate("/"); }} style={{ background: "transparent", border: "none", color: "#ef4444", cursor: "pointer", fontSize: "0.75rem" }}>
-                        Leave
+                {/* Right Actions */}
+                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <button 
+                        onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
+                        className="btn btn-secondary" 
+                        style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)" }}
+                    >
+                        Leave Room
                     </button>
-                    <span style={{ cursor: "pointer" }}>💬</span>
-                    <span style={{ cursor: "pointer" }}>🐙</span>
                 </div>
             </header>
 
-            {/* 2. MAIN 3-COLUMN BODY */}
-            <div style={{ flex: 1, display: "grid", gridTemplateColumns: "260px 1fr 320px", overflow: "hidden" }}>
+            {/* 2. MAIN 3-COLUMN LAYOUT */}
+            <div style={{ flex: 1, display: "grid", gridTemplateColumns: "270px 1fr 320px", overflow: "hidden" }}>
                 
-                {/* === COLUMN 1: LEFT SIDEBAR === */}
+                {/* === COLUMN 1 (LEFT): ROOM DETAILS & CONNECTED USERS === */}
                 <aside style={{ 
                     borderRight: "1px solid rgba(255, 255, 255, 0.06)", 
-                    padding: "16px", 
+                    padding: "18px", 
                     display: "flex", 
                     flexDirection: "column", 
                     justifyContent: "space-between",
                     background: "#0c0d12"
                 }}>
-                    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
                         
-                        {/* Room Code with QR */}
+                        {/* Room Code & Copy */}
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, fontSize: "0.95rem" }}>
-                                <span style={{ color: "#9ca3af" }}>#</span>
-                                <span>Room {roomCode}</span>
+                            <div>
+                                <div style={{ fontSize: "0.7rem", color: "#6b7280", fontWeight: 700, letterSpacing: "0.08em" }}>ROOM CODE</div>
+                                <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "#fff", letterSpacing: "1px" }}>#{roomCode}</div>
                             </div>
+
                             <button 
-                                onClick={() => navigator.clipboard.writeText(roomCode)} 
-                                style={{ background: "transparent", border: "none", color: "#6b7280", cursor: "pointer", fontSize: "0.85rem" }}
-                                title="Copy Room Code"
+                                onClick={handleCopyCode} 
+                                className="btn btn-secondary" 
+                                style={{ padding: "6px 12px", fontSize: "0.75rem" }}
                             >
-                                🔲 QR
+                                {copied ? "Copied" : "Copy"}
                             </button>
                         </div>
 
-                        {/* Playback Permissions */}
+                        {/* Playback Permissions Toggle */}
                         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                             <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#6b7280", letterSpacing: "0.08em" }}>
                                 PLAYBACK PERMISSIONS
@@ -241,7 +257,7 @@ export const RoomPage = () => {
                                         color: permission === "everyone" ? "#fff" : "#6b7280"
                                     }}
                                 >
-                                    👥 Everyone
+                                    Everyone
                                 </button>
                                 <button 
                                     onClick={() => setPermission("admins")}
@@ -257,34 +273,34 @@ export const RoomPage = () => {
                                         color: permission === "admins" ? "#000" : "#6b7280"
                                     }}
                                 >
-                                    👑 Admins
+                                    Host Only
                                 </button>
                             </div>
                         </div>
 
-                        {/* Connected Users */}
+                        {/* Connected Users List */}
                         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.7rem", fontWeight: 700, color: "#6b7280", letterSpacing: "0.08em" }}>
-                                <span>CONNECTED USERS</span>
+                                <span>MEMBERS</span>
                                 <span style={{ background: "#1e212d", color: "#9ca3af", padding: "1px 6px", borderRadius: "10px", fontSize: "0.65rem" }}>
                                     {room?.member?.length || 1}
                                 </span>
                             </div>
 
-                            {/* User card pill */}
+                            {/* Active User Card */}
                             <div style={{ 
                                 display: "flex", 
                                 alignItems: "center", 
                                 justifyContent: "space-between", 
                                 background: "#14161f", 
-                                padding: "8px 12px", 
+                                padding: "10px 12px", 
                                 borderRadius: "8px",
-                                border: "1px solid rgba(255, 255, 255, 0.03)"
+                                border: "1px solid rgba(255, 255, 255, 0.04)"
                             }}>
-                                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                                    <span style={{ fontSize: "1rem" }}>🇮🇳</span>
-                                    <span style={{ fontSize: "0.85rem", fontWeight: 500 }}>
-                                        {user?.name || "lovely-eagle"}
+                                <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                                    <div style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981" }} />
+                                    <span style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+                                        {user?.name || "Anonymous"}
                                     </span>
                                 </div>
                                 <span style={{ background: "#10b981", color: "#000", fontWeight: 700, fontSize: "0.65rem", padding: "2px 8px", borderRadius: "12px" }}>
@@ -295,54 +311,47 @@ export const RoomPage = () => {
 
                     </div>
 
-                    {/* Bottom Tips & Upload card */}
-                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                        <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>
-                            <div style={{ fontWeight: 600, color: "#9ca3af", marginBottom: "4px" }}>Tips</div>
-                            <div>• Play on speaker directly. Don't use Bluetooth.</div>
+                    {/* Bottom Add Track Card */}
+                    <div style={{ 
+                        background: "#14161f", 
+                        border: "1px dashed rgba(255, 255, 255, 0.1)", 
+                        borderRadius: "10px", 
+                        padding: "14px", 
+                        display: "flex", 
+                        alignItems: "center", 
+                        gap: "12px",
+                        cursor: "pointer"
+                    }}>
+                        <div style={{ width: "32px", height: "32px", borderRadius: "6px", background: "#10b981", color: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: "1.1rem" }}>
+                            +
                         </div>
-
-                        <div style={{ 
-                            background: "#14161f", 
-                            border: "1px dashed rgba(255, 255, 255, 0.1)", 
-                            borderRadius: "10px", 
-                            padding: "12px", 
-                            display: "flex", 
-                            alignItems: "center", 
-                            gap: "10px",
-                            cursor: "pointer"
-                        }}>
-                            <div style={{ width: "28px", height: "28px", borderRadius: "6px", background: "#10b981", color: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>
-                                +
-                            </div>
-                            <div>
-                                <div style={{ fontSize: "0.8rem", fontWeight: 600 }}>Upload audio</div>
-                                <div style={{ fontSize: "0.7rem", color: "#6b7280" }}>Add music to queue</div>
-                            </div>
+                        <div>
+                            <div style={{ fontSize: "0.85rem", fontWeight: 600 }}>Add Audio Stream</div>
+                            <div style={{ fontSize: "0.72rem", color: "#6b7280" }}>Paste link to play</div>
                         </div>
                     </div>
                 </aside>
 
-                {/* === COLUMN 2: CENTER WORKSPACE === */}
+                {/* === COLUMN 2 (CENTER): SONGS & QUEUE === */}
                 <main style={{ 
                     display: "flex", 
                     flexDirection: "column", 
                     background: "#08090c", 
                     overflowY: "auto",
-                    padding: "16px 24px"
+                    padding: "18px 24px"
                 }}>
                     
-                    {/* Search Bar with cmd+k */}
+                    {/* Search Bar */}
                     <div style={{ 
                         display: "flex", 
                         alignItems: "center", 
                         background: "#12141a", 
                         border: "1px solid rgba(255, 255, 255, 0.08)", 
                         borderRadius: "10px", 
-                        padding: "8px 14px",
+                        padding: "10px 16px",
                         gap: "10px"
                     }}>
-                        <span style={{ color: "#6b7280", fontSize: "0.9rem" }}>🔍</span>
+                        <span style={{ color: "#6b7280", fontSize: "0.85rem" }}>Search</span>
                         <input 
                             type="text" 
                             placeholder="What do you want to play?"
@@ -353,7 +362,7 @@ export const RoomPage = () => {
                                 background: "transparent", 
                                 border: "none", 
                                 color: "#f3f4f6", 
-                                outline: "none",
+                                outline: "none", 
                                 fontSize: "0.85rem"
                             }}
                         />
@@ -366,28 +375,24 @@ export const RoomPage = () => {
                             fontSize: "0.7rem",
                             fontFamily: "var(--font-mono)"
                         }}>
-                            ⌘K
+                            Ctrl+K
                         </span>
                     </div>
 
-                    <div style={{ fontSize: "0.65rem", color: "#6b7280", marginTop: "8px", letterSpacing: "0.08em" }}>
-                        ⚡ [EXPERIMENTAL FREE BETA]
-                    </div>
-
-                    {/* Center Area: Empty State or Track List */}
-                    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                    {/* Center Area: No tracks yet or Playlist */}
+                    <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "40px 0" }}>
                         
                         {tracks.length === 0 ? (
-                            <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px" }}>
-                                <p style={{ fontSize: "0.95rem", color: "#9ca3af" }}>No tracks yet</p>
+                            <div style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
+                                <p style={{ fontSize: "1rem", color: "#9ca3af", fontWeight: 500 }}>No tracks in queue</p>
                                 <button 
                                     onClick={handleLoadDefaultTracks}
                                     style={{ 
                                         background: "#ffffff", 
                                         color: "#000000", 
-                                        fontWeight: 600, 
+                                        fontWeight: 700, 
                                         fontSize: "0.85rem", 
-                                        padding: "8px 20px", 
+                                        padding: "10px 22px", 
                                         borderRadius: "20px", 
                                         border: "none", 
                                         cursor: "pointer" 
@@ -397,8 +402,8 @@ export const RoomPage = () => {
                                 </button>
                             </div>
                         ) : (
-                            <div style={{ width: "100%", maxWidth: "600px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                                <div style={{ fontSize: "0.8rem", color: "#6b7280", fontWeight: 700, marginBottom: "4px" }}>
+                            <div style={{ width: "100%", maxWidth: "680px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                                <div style={{ fontSize: "0.75rem", color: "#6b7280", fontWeight: 700, letterSpacing: "0.08em", marginBottom: "4px" }}>
                                     QUEUE ({tracks.length} TRACKS)
                                 </div>
 
@@ -410,25 +415,26 @@ export const RoomPage = () => {
                                             display: "flex", 
                                             alignItems: "center", 
                                             justifyContent: "space-between", 
-                                            padding: "10px 14px", 
+                                            padding: "12px 16px", 
                                             background: currentTrackIndex === idx ? "#181b24" : "#101218",
                                             border: currentTrackIndex === idx ? "1px solid #10b981" : "1px solid rgba(255, 255, 255, 0.04)",
                                             borderRadius: "8px",
-                                            cursor: "pointer"
+                                            cursor: "pointer",
+                                            transition: "background 0.2s"
                                         }}
                                     >
-                                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                                            <span style={{ color: currentTrackIndex === idx ? "#10b981" : "#6b7280", fontSize: "0.8rem", width: "16px" }}>
-                                                {currentTrackIndex === idx && isPlaying ? "▶" : idx + 1}
+                                        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                                            <span style={{ color: currentTrackIndex === idx ? "#10b981" : "#6b7280", fontSize: "0.85rem", width: "18px" }}>
+                                                {currentTrackIndex === idx && isPlaying ? "Playing" : idx + 1}
                                             </span>
                                             <div>
-                                                <div style={{ fontSize: "0.85rem", fontWeight: 600, color: currentTrackIndex === idx ? "#10b981" : "#fff" }}>
+                                                <div style={{ fontSize: "0.9rem", fontWeight: 600, color: currentTrackIndex === idx ? "#10b981" : "#fff" }}>
                                                     {t.title}
                                                 </div>
                                                 <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>{t.artist}</div>
                                             </div>
                                         </div>
-                                        <span style={{ fontSize: "0.75rem", color: "#6b7280" }}>{t.duration}</span>
+                                        <span style={{ fontSize: "0.78rem", color: "#6b7280", fontFamily: "var(--font-mono)" }}>{t.duration}</span>
                                     </div>
                                 ))}
                             </div>
@@ -438,7 +444,7 @@ export const RoomPage = () => {
 
                 </main>
 
-                {/* === COLUMN 3: RIGHT SIDEBAR (CHAT) === */}
+                {/* === COLUMN 3 (RIGHT): DEDICATED LIVE CHAT === */}
                 <aside style={{ 
                     borderLeft: "1px solid rgba(255, 255, 255, 0.06)", 
                     display: "flex", 
@@ -446,51 +452,9 @@ export const RoomPage = () => {
                     background: "#0c0d12"
                 }}>
                     
-                    {/* Chat Tabs */}
-                    <div style={{ display: "flex", padding: "12px 16px", gap: "8px", borderBottom: "1px solid rgba(255, 255, 255, 0.04)" }}>
-                        <button 
-                            onClick={() => setActiveTab("chat")}
-                            style={{ 
-                                flex: 1, 
-                                display: "flex", 
-                                alignItems: "center", 
-                                justifyContent: "center", 
-                                gap: "6px", 
-                                padding: "6px 0", 
-                                borderRadius: "8px", 
-                                border: "none", 
-                                fontSize: "0.8rem", 
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                background: activeTab === "chat" ? "#1a1c26" : "transparent",
-                                color: activeTab === "chat" ? "#fff" : "#6b7280"
-                            }}
-                        >
-                            <span>💬</span>
-                            <span>Chat</span>
-                        </button>
-
-                        <button 
-                            onClick={() => setActiveTab("spatial")}
-                            style={{ 
-                                flex: 1, 
-                                display: "flex", 
-                                alignItems: "center", 
-                                justifyContent: "center", 
-                                gap: "6px", 
-                                padding: "6px 0", 
-                                borderRadius: "8px", 
-                                border: "none", 
-                                fontSize: "0.8rem", 
-                                fontWeight: 600,
-                                cursor: "pointer",
-                                background: activeTab === "spatial" ? "#1a1c26" : "transparent",
-                                color: activeTab === "spatial" ? "#fff" : "#6b7280"
-                            }}
-                        >
-                            <span>🌐</span>
-                            <span>Spatial</span>
-                        </button>
+                    {/* Chat Header */}
+                    <div style={{ padding: "14px 18px", borderBottom: "1px solid rgba(255, 255, 255, 0.06)", fontWeight: 600, fontSize: "0.85rem", color: "#e5e7eb" }}>
+                        Room Chat
                     </div>
 
                     {/* Chat Messages Body */}
@@ -498,7 +462,6 @@ export const RoomPage = () => {
                         
                         {messages.length === 0 ? (
                             <div style={{ textAlign: "center", color: "#6b7280", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-                                <span style={{ fontSize: "2rem", opacity: 0.4 }}>💬</span>
                                 <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#9ca3af" }}>No messages yet</div>
                                 <div style={{ fontSize: "0.75rem" }}>Start the conversation</div>
                             </div>
@@ -519,7 +482,7 @@ export const RoomPage = () => {
                     </div>
 
                     {/* Chat Input */}
-                    <form onSubmit={handleSendMessage} style={{ padding: "12px 16px", borderTop: "1px solid rgba(255, 255, 255, 0.04)" }}>
+                    <form onSubmit={handleSendMessage} style={{ padding: "14px 16px", borderTop: "1px solid rgba(255, 255, 255, 0.06)" }}>
                         <input 
                             type="text" 
                             placeholder="Message"
@@ -548,41 +511,32 @@ export const RoomPage = () => {
                 borderTop: "1px solid rgba(255, 255, 255, 0.06)", 
                 background: "#08090c", 
                 display: "grid", 
-                gridTemplateColumns: "240px 1fr 240px", 
+                gridTemplateColumns: "220px 1fr 220px", 
                 alignItems: "center", 
-                padding: "0 20px",
+                padding: "0 24px",
                 userSelect: "none"
             }}>
                 
-                {/* Left: Sync offsets & metronome */}
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "0.75rem", color: "#6b7280" }}>
-                    <span style={{ cursor: "pointer" }}>«</span>
-                    <span style={{ color: "#9ca3af", fontFamily: "var(--font-mono)" }}>+0ms</span>
-                    <span style={{ cursor: "pointer" }}>»</span>
-                    
-                    <span style={{ background: "#1a1c26", padding: "2px 6px", borderRadius: "4px", fontSize: "0.65rem", color: "#9ca3af" }}>
-                        50
-                    </span>
-
-                    <button style={{ background: "#14161f", border: "1px solid rgba(255, 255, 255, 0.06)", color: "#9ca3af", padding: "3px 8px", borderRadius: "12px", fontSize: "0.7rem", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px" }}>
-                        <span>⏱️</span>
-                        <span>metronome</span>
-                    </button>
+                {/* Left: Track Info */}
+                <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                    <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {currentTrack ? currentTrack.title : "No Track Selected"}
+                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>
+                        {currentTrack ? currentTrack.artist : "Choose from queue"}
+                    </div>
                 </div>
 
                 {/* Center: Controls + Progress Bar */}
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", maxWidth: "600px", margin: "0 auto", width: "100%" }}>
                     
-                    {/* Buttons: Shuffle, Prev, Play/Pause, Next, Repeat */}
-                    <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-                        <button style={{ background: "transparent", border: "none", color: "#6b7280", cursor: "pointer", fontSize: "0.9rem" }}>
-                            🔀
-                        </button>
+                    {/* Buttons: Prev, Play/Pause, Next */}
+                    <div style={{ display: "flex", alignItems: "center", gap: "20px" }}>
                         <button 
                             onClick={() => setCurrentTrackIndex((prev) => (prev > 0 ? prev - 1 : tracks.length - 1))}
-                            style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.9rem" }}
+                            style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.85rem", fontWeight: 700 }}
                         >
-                            ⏮
+                            PREV
                         </button>
                         
                         {/* Big White Circular Play/Pause */}
@@ -603,17 +557,14 @@ export const RoomPage = () => {
                                 fontWeight: 900
                             }}
                         >
-                            {isPlaying ? "❚❚" : "▶"}
+                            {isPlaying ? "||" : ">"}
                         </button>
 
                         <button 
                             onClick={() => setCurrentTrackIndex((prev) => (prev < tracks.length - 1 ? prev + 1 : 0))}
-                            style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.9rem" }}
+                            style={{ background: "transparent", border: "none", color: "#9ca3af", cursor: "pointer", fontSize: "0.85rem", fontWeight: 700 }}
                         >
-                            ⏭
-                        </button>
-                        <button style={{ background: "transparent", border: "none", color: "#10b981", cursor: "pointer", fontSize: "0.9rem" }}>
-                            🔁
+                            NEXT
                         </button>
                     </div>
 
@@ -633,8 +584,7 @@ export const RoomPage = () => {
                                 flex: 1, 
                                 accentColor: "#ffffff", 
                                 cursor: "pointer", 
-                                height: "3px",
-                                background: "rgba(255, 255, 255, 0.15)"
+                                height: "3px" 
                             }}
                         />
 
@@ -646,8 +596,8 @@ export const RoomPage = () => {
                 </div>
 
                 {/* Right: Volume */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
-                    <span style={{ color: "#6b7280", fontSize: "0.85rem" }}>🔊</span>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px" }}>
+                    <span style={{ color: "#6b7280", fontSize: "0.75rem" }}>VOL</span>
                     <input 
                         type="range"
                         min="0"

@@ -14,7 +14,7 @@ export const RoomPage = () => {
     const [copied, setCopied] = useState(false);
     const [activeTab, setActiveTab] = useState("chat"); // "chat" ya "members"
 
-    // 1. Page load hone par room data fetch karo
+    // 1. After Page load hone fetch room Data
     useEffect(() => {
         const fetchRoomData = async () => {
             try {

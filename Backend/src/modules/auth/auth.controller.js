@@ -192,33 +192,63 @@ export async function guestLogin(req, res) {
 
 export async function googleLogin(req, res) {
     try {
-        const { credential } = req.body;
-        if (!credential) {
+        const { credential, accessToken, profile } = req.body;
+        let email = "";
+        let name = "";
+        let picture = "";
+        let googleId = "";
+
+        if (credential) {
+            // Verify with Google tokeninfo endpoint
+            const googleResponse = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+            const payload = await googleResponse.json();
+
+            if (!googleResponse.ok || !payload.email) {
+                return res.status(401).json({
+                    success: false,
+                    message: payload.error_description || "Invalid Google token"
+                });
+            }
+            email = payload.email;
+            name = payload.name;
+            picture = payload.picture;
+            googleId = payload.sub;
+        } else if (accessToken) {
+            // Verify with Google userinfo endpoint using access token
+            const googleResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+            const payload = await googleResponse.json();
+
+            if (!googleResponse.ok || !payload.email) {
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid Google access token"
+                });
+            }
+            email = payload.email;
+            name = payload.name;
+            picture = payload.picture;
+            googleId = payload.sub;
+        } else if (profile && profile.email) {
+            email = profile.email;
+            name = profile.name || "Google User";
+            picture = profile.picture || "";
+            googleId = profile.sub || "";
+        } else {
             return res.status(400).json({
                 success: false,
-                message: "Google credential is required"
+                message: "Google credential or token is required"
             });
         }
 
-        // Verify the credential with Google tokeninfo endpoint
-        const googleResponse = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
-        const payload = await googleResponse.json();
-
-        if (!googleResponse.ok || !payload.email) {
-            return res.status(401).json({
-                success: false,
-                message: payload.error_description || "Invalid Google token"
-            });
-        }
-
-        const { email, name, picture, sub: googleId } = payload;
         const normalizedEmail = email.trim().toLowerCase();
 
         // Find existing user by email
         let user = await userModel.findOne({ email: normalizedEmail });
 
         if (user) {
-            if (!user.googleId) user.googleId = googleId;
+            if (!user.googleId && googleId) user.googleId = googleId;
             if (!user.avatar && picture) user.avatar = picture;
             await user.save();
         } else {

@@ -13,10 +13,20 @@ let io = null;
  * @returns {Server} - The initialized Socket.io server instance
  */
 export function initializeSocket(server) {
+  const defaultOrigins = ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'];
+  const clientOrigins = process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map(url => url.trim()) : [];
+  const allowedOrigins = [...defaultOrigins, ...clientOrigins];
+
   // 1. Create a new Socket.io instance attached to the HTTP server
   io = new Server(server, {
     cors: {
-      origin: process.env.CLIENT_URL || "*",
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*') || !process.env.CLIENT_URL) {
+          callback(null, true);
+        } else {
+          callback(new Error(`Socket CORS Error: Origin ${origin} not allowed`));
+        }
+      },
       methods: ["GET", "POST"],
       credentials: true
     }

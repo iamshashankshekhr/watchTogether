@@ -7,20 +7,22 @@ import cors from "cors"
 const app = express();
 
 
+const defaultOrigins = ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'];
+const clientOrigins = process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map(url => url.trim()) : [];
+const allowedOrigins = [...defaultOrigins, ...clientOrigins];
+
 const corsOptions = {
-    // Allow requests from frontend localhost ports
-    origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175'], 
-    
-    // HTTP methods allowed when accessing the resource
-    methods: ['GET', 'POST', 'PUT', 'DELETE'], 
-    
-    // Custom headers allowed in the request
-    allowedHeaders: ['Content-Type', 'Authorization'], 
-    
-    // Set to true if your frontend needs to send cookies/sessions
-    credentials: true, 
-    
-    // Provides a status code for successful OPTIONS preflight requests
+    origin: (origin, callback) => {
+        // Allow requests with no origin (curl, mobile, postman) or whitelisted origins
+        if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+            callback(null, true);
+        } else {
+            callback(new Error(`CORS Error: Origin ${origin} not allowed`));
+        }
+    },
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
     optionsSuccessStatus: 200 
 };
 

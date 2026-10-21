@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { io } from "socket.io-client";
-
-const SOCKET_SERVER_URL = "http://localhost:3001";
+import { SOCKET_URL } from "../../../config/appConfig";
 
 export const useRoomSocket = ({
     roomCode,
@@ -33,7 +32,7 @@ export const useRoomSocket = ({
             } catch (_) {}
         }
 
-        const socket = io(SOCKET_SERVER_URL, {
+        const socket = io(SOCKET_URL, {
             withCredentials: true,
             auth: { token },
             transports: ["websocket", "polling"],

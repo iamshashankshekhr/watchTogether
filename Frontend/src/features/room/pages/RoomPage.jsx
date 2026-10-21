@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getRoomDetails, leaveRoom } from "../services/roomService";
 import { useAuth } from "../../../context/AuthContext";
+import MusicPlayer from "../components/MusicPlayer";
 
 export const RoomPage = () => {
     const { roomCode } = useParams();
@@ -12,9 +13,8 @@ export const RoomPage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [copied, setCopied] = useState(false);
-    const [activeTab, setActiveTab] = useState("chat"); // "chat" ya "members"
+    const [activeTab, setActiveTab] = useState("chat");
 
-    // 1. After Page load hone fetch room Data
     useEffect(() => {
         const fetchRoomData = async () => {
             try {
@@ -22,10 +22,10 @@ export const RoomPage = () => {
                 setError("");
 
                 const data = await getRoomDetails(roomCode);
-                console.log("Room details fetched 👉", data);
+                console.log("Room details fetched", data);
                 setRoom(data.room);
             } catch (err) {
-                console.error("Room fetch error 👉", err);
+                console.error("Room fetch error", err);
                 setError(err.response?.data?.message || err.message || "Failed to fetch room details");
             } finally {
                 setLoading(false);
@@ -37,19 +37,17 @@ export const RoomPage = () => {
         }
     }, [roomCode]);
 
-    // 2. Room Code Copy Handler
     const handleCopyCode = () => {
         navigator.clipboard.writeText(roomCode);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
     };
 
-    // 3. Leave Room Handler
     const handleLeaveRoom = async () => {
         try {
             await leaveRoom(roomCode);
         } catch (err) {
-            console.error("Leave room error 👉", err);
+            console.error("Leave room error", err);
         } finally {
             navigate("/");
         }
@@ -82,7 +80,7 @@ export const RoomPage = () => {
             {/* Top Room Header Bar */}
             <header className="glass-card" style={{ padding: "14px 24px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
                 
-                {/* Room Info & Copy Button */}
+                {/* Room Info and Copy Button */}
                 <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
                     <h1 className="text-gradient" style={{ fontSize: "1.3rem" }}>WatchTogether</h1>
                     
@@ -96,12 +94,12 @@ export const RoomPage = () => {
                             className="btn btn-secondary" 
                             style={{ padding: "6px 12px", fontSize: "0.8rem" }}
                         >
-                            {copied ? "Copied!" : "📋 Copy Code"}
+                            {copied ? "Copied" : "Copy Code"}
                         </button>
                     </div>
                 </div>
 
-                {/* Host Info & Leave Button */}
+                {/* Host Info and Leave Button */}
                 <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
                     <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
                         Host: <span style={{ color: "var(--neon-purple)", fontWeight: 600 }}>{room?.host?.name || "Host"}</span>
@@ -120,37 +118,13 @@ export const RoomPage = () => {
             {/* 2-Column Theater Layout */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "20px", alignItems: "start" }}>
                 
-                {/* Left Column: Video Arena */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-                    
-                    {/* YouTube Video Player Box */}
-                    <div className="card" style={{ padding: "0", overflow: "hidden", position: "relative", aspectRatio: "16 / 9", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                        <div id="youtube-player" style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>
-                            <div style={{ textAlign: "center" }}>
-                                <p style={{ fontSize: "2rem", marginBottom: "8px" }}>🎬</p>
-                                <p style={{ fontWeight: 600 }}>YouTube Player Stage</p>
-                                <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Video sync hookup ready</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Change Video Input Bar */}
-                    <div className="glass-card" style={{ padding: "14px 20px", display: "flex", gap: "12px", alignItems: "center" }}>
-                        <input 
-                            type="text" 
-                            className="input-field" 
-                            placeholder="Paste YouTube Video URL or ID (e.g. dQw4w9WgXcQ)"
-                            style={{ flex: 1 }}
-                        />
-                        <button className="btn btn-neon" style={{ padding: "10px 18px", whiteSpace: "nowrap" }}>
-                            Load Video
-                        </button>
-                    </div>
-
+                {/* Left Column: Music Player Component */}
+                <div>
+                    <MusicPlayer />
                 </div>
 
-                {/* Right Column: Interactive Sidebar (Chat & Members) */}
-                <div className="card" style={{ padding: "16px", height: "650px", display: "flex", flexDirection: "column" }}>
+                {/* Right Column: Interactive Sidebar (Chat and Members) */}
+                <div className="card" style={{ padding: "16px", height: "550px", display: "flex", flexDirection: "column" }}>
                     
                     {/* Sidebar Tabs */}
                     <div style={{ display: "flex", gap: "8px", borderBottom: "1px solid var(--border-subtle)", paddingBottom: "12px", marginBottom: "12px" }}>
@@ -159,7 +133,7 @@ export const RoomPage = () => {
                             className={activeTab === "chat" ? "btn btn-neon" : "btn btn-secondary"}
                             style={{ flex: 1, padding: "8px 12px", fontSize: "0.85rem" }}
                         >
-                            💬 Live Chat
+                            Live Chat
                         </button>
 
                         <button 
@@ -167,7 +141,7 @@ export const RoomPage = () => {
                             className={activeTab === "members" ? "btn btn-purple" : "btn btn-secondary"}
                             style={{ flex: 1, padding: "8px 12px", fontSize: "0.85rem" }}
                         >
-                            👥 Members ({room?.member?.length || 1})
+                            Members ({room?.member?.length || 1})
                         </button>
                     </div>
 
@@ -178,7 +152,7 @@ export const RoomPage = () => {
                             {/* Messages Container */}
                             <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: "10px", paddingRight: "4px" }}>
                                 <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", textAlign: "center", margin: "10px 0" }}>
-                                    Room chat started. Say hello to everyone! 👋
+                                    Room chat started. Say hello to everyone!
                                 </div>
                             </div>
 

@@ -20,8 +20,12 @@ const userSchema = new mongoose.Schema(
         password: {
             type: String,
             required: function(){
-                return !this.isGuest
+                return !this.isGuest && !this.googleId;
             }
+        },
+        googleId: {
+            type: String,
+            default: ""
         },
         avatar: {
             type: String,

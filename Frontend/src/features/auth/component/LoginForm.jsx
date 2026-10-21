@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { loginUser, guestLogin } from "../services/authService";
+import GoogleLoginButton from "./GoogleLoginButton";
 
 const LoginForm = () => {
     const navigate = useNavigate();
@@ -102,6 +103,9 @@ const LoginForm = () => {
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>OR</span>
                 <div style={{ flex: 1, height: '1px', background: 'var(--border-subtle)' }} />
             </div>
+
+            {/* Google Login Button */}
+            <GoogleLoginButton onError={(msg) => setError(msg)} />
 
             {/* Guest Login Button */}
             <button 

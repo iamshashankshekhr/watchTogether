@@ -23,3 +23,10 @@ export const logoutUser = async () => {
     const res = await apiClient.post('/auth/logout');
     return res.data;
 };
+
+// 5. Google OAuth Login
+export const googleAuthLogin = async (credential) => {
+    const res = await apiClient.post('/auth/google', { credential });
+    return res.data;
+};
+

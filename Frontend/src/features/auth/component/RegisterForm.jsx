@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { registerUser } from "../services/authService";
+import GoogleLoginButton from "./GoogleLoginButton";
 
 const RegisterForm = () => {
     const navigate = useNavigate();
@@ -101,6 +102,16 @@ const RegisterForm = () => {
             <button type="submit" className="btn btn-purple" disabled={isSubmitting} style={{ marginTop: '8px' }}>
                 {isSubmitting ? "Creating Account..." : "Sign Up"}
             </button>
+
+            {/* Divider */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: '4px 0' }}>
+                <div style={{ flex: 1, height: '1px', background: 'var(--border-subtle)' }} />
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>OR</span>
+                <div style={{ flex: 1, height: '1px', background: 'var(--border-subtle)' }} />
+            </div>
+
+            {/* Google Signup Button */}
+            <GoogleLoginButton onError={(msg) => setError(msg)} />
 
             {/* Switch back to Login */}
             <p style={{ textAlign: 'center', fontSize: '0.9rem', color: 'var(--text-secondary)', marginTop: '6px' }}>

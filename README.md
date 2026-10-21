@@ -59,6 +59,7 @@ WatchTogether eliminates the hassle of trying to press play at the exact same se
 
 ### Authentication
 - User registration and login with encrypted passwords (bcrypt).
+- **Google OAuth Sign-In**: 1-click Google authentication via Google Identity Services.
 - Stateless JWT authentication supporting both HTTP-only cookies and `Authorization: Bearer` headers.
 - Instant 1-click **Guest Login** generating an ephemeral session (`Guest_XXXX`).
 - Client-side route protection redirecting unauthenticated traffic to `/login`.
@@ -182,6 +183,7 @@ flowchart TD
 | `GET` | `/api/ping` | No | Latency and ping check |
 | `POST` | `/api/auth/register` | No | Create a new user account |
 | `POST` | `/api/auth/login` | No | Authenticate user with email and password |
+| `POST` | `/api/auth/google` | No | Authenticate and login with Google ID token |
 | `POST` | `/api/auth/guest` | No | Instant 1-click guest authentication |
 | `POST` | `/api/auth/logout` | Yes | Invalidate session cookie and clear auth token |
 | `POST` | `/api/rooms/create` | Yes | Generate 6-digit code and create a new room |
@@ -287,6 +289,7 @@ CLIENT_URL=http://localhost:5173,http://localhost:5174
 Create a `.env` file inside the `Frontend/` directory:
 ```env
 VITE_BACKEND_URL=http://localhost:3001
+VITE_GOOGLE_CLIENT_ID=your_google_client_id_here.apps.googleusercontent.com
 ```
 
 ### 3. Install Dependencies & Run

@@ -189,3 +189,75 @@ export async function guestLogin(req, res) {
     }
 
 }
+
+export async function googleLogin(req, res) {
+    try {
+        const { credential } = req.body;
+        if (!credential) {
+            return res.status(400).json({
+                success: false,
+                message: "Google credential is required"
+            });
+        }
+
+        // Verify the credential with Google tokeninfo endpoint
+        const googleResponse = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${credential}`);
+        const payload = await googleResponse.json();
+
+        if (!googleResponse.ok || !payload.email) {
+            return res.status(401).json({
+                success: false,
+                message: payload.error_description || "Invalid Google token"
+            });
+        }
+
+        const { email, name, picture, sub: googleId } = payload;
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Find existing user by email
+        let user = await userModel.findOne({ email: normalizedEmail });
+
+        if (user) {
+            if (!user.googleId) user.googleId = googleId;
+            if (!user.avatar && picture) user.avatar = picture;
+            await user.save();
+        } else {
+            user = await userModel.create({
+                name: name || "Google User",
+                email: normalizedEmail,
+                googleId,
+                avatar: picture || "",
+                isGuest: false
+            });
+        }
+
+        const token = jwt.sign(
+            { id: user._id, isGuest: false },
+            process.env.JWT_SECRET,
+            { expiresIn: "7d" }
+        );
+
+        res.cookie("token", token, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+
+        return res.status(200).json({
+            success: true,
+            message: "Google login successful",
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                avatar: user.avatar,
+                isGuest: false
+            },
+            token
+        });
+    } catch (error) {
+        console.error("Google Auth Error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Google authentication failed",
+            error: error.message
+        });
+    }
+}
+

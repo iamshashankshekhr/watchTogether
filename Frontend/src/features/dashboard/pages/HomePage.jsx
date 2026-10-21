@@ -15,7 +15,7 @@ const HomePage = () => {
 
     // Check user in console
     useEffect(() => {
-        console.log("🟢 Current User on Dashboard 👉", user);
+        // console.log("Current User on Dashboard", user);
     }, [user]);
 
     // 1. Create Room Handler
@@ -24,16 +24,16 @@ const HomePage = () => {
         setError("");
         setStatusMessage("Creating room on backend...");
 
-        console.log("🚀 Sending Create Room request to backend...");
+        // console.log("Sending Create Room request to backend...");
 
         try {
             const data = await createRoom();
-            console.log("✅ Room Created Successfully! Backend Response 👉", data);
+            console.log("Room Created Successfully! Backend Response", data);
             
             setStatusMessage(`Room created! Code: ${data.room.roomCode}`);
             navigate(`/room/${data.room.roomCode}`);
         } catch (err) {
-            console.error("❌ Create Room Error 👉", err.response?.data || err.message);
+            console.error("Create Room Error", err.response?.data || err.message);
             setError(err.response?.data?.message || "Failed to create room");
             setStatusMessage("");
         } finally {
@@ -53,16 +53,16 @@ const HomePage = () => {
         setError("");
         setStatusMessage(`Joining room ${joinCode}...`);
 
-        console.log("🔗 Sending Join Room request for code 👉", joinCode);
+        console.log("Sending Join Room request for code", joinCode);
 
         try {
             const data = await joinRoom(joinCode.trim());
-            console.log("✅ Joined Room Successfully! Backend Response 👉", data);
+            console.log("Joined Room Successfully! Backend Response", data);
 
             setStatusMessage(`Joined room: ${data.room.roomCode}`);
             navigate(`/room/${data.room.roomCode}`);
         } catch (err) {
-            console.error("❌ Join Room Error 👉", err.response?.data || err.message);
+            console.error("Join Room Error", err.response?.data || err.message);
             setError(err.response?.data?.message || "Invalid or inactive room code");
             setStatusMessage("");
         } finally {
@@ -72,7 +72,7 @@ const HomePage = () => {
 
     // 3. Logout Handler
     const handleLogout = () => {
-        console.log("🚪 Logging out user 👉", user?.name);
+        console.log("Logging out user", user?.name);
         logout();
         navigate("/login");
     };
@@ -90,7 +90,7 @@ const HomePage = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                         <span className={user?.isGuest ? "badge badge-purple" : "badge badge-cyan"}>
-                            {user?.isGuest ? "⚡ Guest" : "👤 Member"}
+                            {user?.isGuest ? "Guest" : " Member"}
                         </span>
                         <span style={{ fontWeight: 600, fontSize: '0.95rem' }}>{user?.name || "Guest"}</span>
                     </div>
@@ -121,8 +121,8 @@ const HomePage = () => {
                 {/* Card 1: Create Watch Party */}
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '20px' }}>
                     <div>
-                        <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🚀</div>
-                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Create Watch Party</h2>
+                        <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}></div>
+                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Create Room</h2>
                         <p className="text-muted" style={{ fontSize: '0.9rem', lineHeight: '1.5' }}>
                             Start a new private room. You will get a unique 6-digit code to invite friends and sync YouTube videos in real time.
                         </p>
@@ -141,8 +141,8 @@ const HomePage = () => {
                 {/* Card 2: Join Watch Party */}
                 <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '20px' }}>
                     <div>
-                        <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🔗</div>
-                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Join Existing Party</h2>
+                        <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}></div>
+                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Join Room</h2>
                         <p className="text-muted" style={{ fontSize: '0.9rem', lineHeight: '1.5' }}>
                             Have a room code from a friend? Enter the 6-digit code below to jump right into their watch session.
                         </p>

@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import LoginForm from './features/auth/component/LoginForm';
 import RegisterForm from './features/auth/component/RegisterForm';
 import HomePage from './features/dashboard/pages/HomePage';
+import RoomPage from './features/room/pages/RoomPage';
 
 function App() {
   return (
@@ -19,7 +20,7 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginForm />} />
             <Route path="/register" element={<RegisterForm />} />
-            {/* Fallback */}
+            <Route path="/room/:roomCode" element={<RoomPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

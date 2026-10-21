@@ -129,38 +129,44 @@ export async function leaveRoom(req, res) {
             return res.status(404).json({ message: 'Active room not found.' });
         }
 
-        const isHost = room.host.toString() === userId.toString();
-
-        if (isHost) {
-            // Host leaving: permanently delete the room from the database
-            await roomModel.findByIdAndDelete(room._id);
-
-            // Notify all members still connected via socket that the room is gone
-            try {
-                getIO().to(roomCode).emit("room:closed", {
-                    message: "The host has ended the room."
-                });
-            } catch (_) {
-                // Socket server may not be initialized in test environments — safe to ignore
-            }
-
-            return res.status(200).json({
-                message: "Room deleted. Host has left and the room has been closed.",
-            });
-        }
-
-        // Regular member leaving: remove from members list
+        // 1. Remove user from room member list
         const updatedRoom = await roomModel.findByIdAndUpdate(
             room._id,
             { $pull: { member: userId } },
             { new: true }
-        )
+        );
+
+        // 2. Check if all members have left (member list is empty)
+        if (!updatedRoom || !updatedRoom.member || updatedRoom.member.length === 0) {
+            await roomModel.findByIdAndDelete(room._id);
+
+            try {
+                getIO().to(roomCode).emit("room:closed", {
+                    message: "Room deleted because all members left."
+                });
+            } catch (_) {}
+
+            return res.status(200).json({
+                message: "Room deleted. All users have left the room.",
+                roomDeleted: true
+            });
+        }
+
+        // 3. If host leaves but others remain, reassign host to the next active member
+        const isHost = room.host.toString() === userId.toString();
+        if (isHost && updatedRoom.member.length > 0) {
+            updatedRoom.host = updatedRoom.member[0];
+            await updatedRoom.save();
+        }
+
+        const populatedRoom = await roomModel.findById(updatedRoom._id)
             .populate("host", "name email avatar")
             .populate("member", "name email avatar");
 
         return res.status(200).json({
             message: "Left room successfully.",
-            room: updatedRoom,
+            room: populatedRoom,
+            roomDeleted: false
         });
 
     } catch (error) {

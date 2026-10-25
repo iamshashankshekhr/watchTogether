@@ -41,6 +41,9 @@ const cleanText = (str) => {
         .replace(/&gt;/g, ">");
 };
 
+// Regular expression to catch normal people remixes, sped up, slowed, covers, etc.
+const UNOFFICIAL_PATTERNS = /\b(remix|slowed|reverb|sped\s*up|speed\s*up|nightcore|8d\s*audio|lofi|lo-fi|tribute|cover|instrumental|karaoke|mashup|edit|bass\s*boosted|flip|rework|bootleg)\b/i;
+
 // GET /api/music/search?q=query
 export const searchMusic = async (req, res) => {
     try {
@@ -49,8 +52,18 @@ export const searchMusic = async (req, res) => {
             return res.status(400).json({ success: false, message: "Search query is required" });
         }
 
-        // Global search without regional cc=in constraint + api_version=4 for international tracks
-        const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&n=35&p=1&q=${encodeURIComponent(query.trim())}`;
+        const rawQuery = query.trim();
+
+        // Smart query aliases for famous tracks/artists with special spelling
+        let searchQ = rawQuery;
+        if (/^fein$/i.test(rawQuery)) searchQ = "FE!N travis scott";
+        if (/^weekend$/i.test(rawQuery)) searchQ = "the weeknd";
+
+        // Check if user explicitly asked for a remix, cover, lofi, or slowed version
+        const isExplicitRemixSearch = /remix|slowed|reverb|sped|lofi|cover|instrumental|karaoke/i.test(rawQuery);
+
+        // Fetch up to 45 results so we have enough candidate tracks to filter and rank
+        const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&n=45&p=1&q=${encodeURIComponent(searchQ)}`;
         
         const response = await fetch(saavnUrl);
         const data = await response.json();
@@ -59,19 +72,16 @@ export const searchMusic = async (req, res) => {
             return res.status(200).json({ success: true, songs: [] });
         }
 
-        const seenDedupe = new Set();
-
-        // Format clean, rich song objects for both English and Indian music
-        const formattedSongs = data.results
+        // Parse and calculate Official Relevance Score
+        const candidates = data.results
             .map((item) => {
-                // Media URL can be in item.more_info.encrypted_media_url OR top-level item.encrypted_media_url
                 const enc = item.more_info?.encrypted_media_url || item.encrypted_media_url;
                 const streamUrl = decryptMediaUrl(enc);
                 if (!streamUrl) return null;
 
                 const title = cleanText(item.title || item.song || "Unknown Track");
 
-                // Extract rich artist info
+                // Extract primary artist
                 let artist = "";
                 if (item.more_info?.artistMap?.primary_artists?.length > 0) {
                     artist = item.more_info.artistMap.primary_artists.map((a) => a.name).join(", ");
@@ -83,10 +93,21 @@ export const searchMusic = async (req, res) => {
                     artist = "Unknown Artist";
                 }
 
-                // Deduplicate repetitive versions
-                const dedupeKey = `${title.toLowerCase()}-${artist.toLowerCase()}`;
-                if (seenDedupe.has(dedupeKey)) return null;
-                seenDedupe.add(dedupeKey);
+                const playCount = parseInt(item.play_count || item.more_info?.play_count || 0, 10);
+                const isRemixOrCover = UNOFFICIAL_PATTERNS.test(title) || UNOFFICIAL_PATTERNS.test(artist);
+
+                // Calculate ranking score
+                let score = playCount;
+
+                // Match boosts
+                const queryRegex = new RegExp(rawQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+                if (queryRegex.test(title)) score += 500000;
+                if (queryRegex.test(artist)) score += 300000;
+
+                // Heavy penalty for normal people remixes / slowed / sped up / unofficial uploads
+                if (isRemixOrCover && !isExplicitRemixSearch) {
+                    score = score * 0.0001; // Push to bottom
+                }
 
                 return {
                     id: item.id,
@@ -96,10 +117,41 @@ export const searchMusic = async (req, res) => {
                     image: formatImageUrl(item.image),
                     streamUrl,
                     duration: parseInt(item.more_info?.duration || item.duration, 10) || 0,
-                    year: item.year || item.more_info?.release_date?.substring(0, 4) || ""
+                    year: item.year || item.more_info?.release_date?.substring(0, 4) || "",
+                    playCount,
+                    score
                 };
             })
-            .filter(Boolean); // Remove null items
+            .filter(Boolean);
+
+        // Sort by Official Relevance Score (Highest Quality / Most Official First)
+        candidates.sort((a, b) => b.score - a.score);
+
+        // Deduplicate duplicate versions (same title + artist)
+        const seenDedupe = new Set();
+        const formattedSongs = [];
+
+        for (const song of candidates) {
+            // Clean title for deduplication (strip '(From "...")', '[Bonus Track]', etc.)
+            const simplifiedTitle = song.title.split("(")[0].split("[")[0].trim().toLowerCase();
+            const dedupeKey = `${simplifiedTitle}-${song.artist.toLowerCase()}`;
+            
+            if (seenDedupe.has(dedupeKey)) continue;
+            seenDedupe.add(dedupeKey);
+
+            formattedSongs.push({
+                id: song.id,
+                title: song.title,
+                artist: song.artist,
+                album: song.album,
+                image: song.image,
+                streamUrl: song.streamUrl,
+                duration: song.duration,
+                year: song.year
+            });
+
+            if (formattedSongs.length >= 25) break;
+        }
 
         return res.status(200).json({
             success: true,

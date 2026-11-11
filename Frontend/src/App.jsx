@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider } from './context/AuthContext';
 import LoginForm from './features/auth/component/LoginForm';
 import RegisterForm from './features/auth/component/RegisterForm';
@@ -82,6 +83,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <Analytics />
       </AuthProvider>
     </BrowserRouter>
   );

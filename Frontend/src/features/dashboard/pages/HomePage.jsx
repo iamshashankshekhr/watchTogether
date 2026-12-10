@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { createRoom, joinRoom } from "../services/dashboardService";
+import usePwaInstall from "../../../hooks/usePwaInstall";
 
 const HomePage = () => {
     const [joinCode, setJoinCode] = useState("");
@@ -9,9 +10,11 @@ const HomePage = () => {
     const [isJoining, setIsJoining] = useState(false);
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
+    const [showIosTip, setShowIosTip] = useState(false);
 
     const { user, logout } = useAuth();
     const navigate = useNavigate();
+    const { canInstall, canShowIosHint, promptInstall } = usePwaInstall();
 
     // Check user in console
     useEffect(() => {
@@ -88,6 +91,23 @@ const HomePage = () => {
                 </div>
 
                 <div className="dashboard-user-actions">
+                    {(canInstall || canShowIosHint) && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (canInstall) {
+                                    promptInstall();
+                                } else {
+                                    setShowIosTip((prev) => !prev);
+                                }
+                            }}
+                            className="btn btn-neon dashboard-logout-btn"
+                            title="Install WatchTogether Mobile App"
+                        >
+                            Install App
+                        </button>
+                    )}
+
                     <div className="dashboard-user-badge-wrap">
                         <span className={user?.isGuest ? "badge badge-purple" : "badge badge-cyan"}>
                             {user?.isGuest ? "Guest" : "Member"}
@@ -104,6 +124,13 @@ const HomePage = () => {
             </header>
 
             {/* Notification / Status Message */}
+            {showIosTip && (
+                <div style={{ padding: '12px 18px', background: 'rgba(168, 85, 247, 0.12)', border: '1px solid var(--neon-purple)', borderRadius: 'var(--radius-md)', color: 'var(--text-primary)', fontSize: '0.88rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                    <span>To install on iPhone/iPad: tap the Safari <strong>Share</strong> button, then choose <strong>Add to Home Screen</strong>.</span>
+                    <button type="button" onClick={() => setShowIosTip(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+                </div>
+            )}
+
             {statusMessage && (
                 <div style={{ padding: '12px 18px', background: 'rgba(0, 240, 255, 0.1)', border: '1px solid var(--neon-cyan)', borderRadius: 'var(--radius-md)', color: 'var(--neon-cyan)', fontSize: '0.9rem' }}>
                     {statusMessage}

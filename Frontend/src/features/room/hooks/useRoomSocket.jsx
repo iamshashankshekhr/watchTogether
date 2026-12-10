@@ -113,8 +113,17 @@ export const useRoomSocket = ({
             if (onRoomClosed) onRoomClosed(data);
         });
 
+        // Reconnect immediately if OS suspended socket while app was minimized
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible" && socket && !socket.connected) {
+                socket.connect();
+            }
+        };
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+
         // Cleanup on unmount (page refresh or component destroy)
         return () => {
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
             socket.disconnect();
             socketRef.current = null;
         };

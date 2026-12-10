@@ -4,6 +4,7 @@ import { getRoomDetails, leaveRoom } from "../services/roomService";
 import { useAuth } from "../../../context/AuthContext";
 import usePing from "../hooks/usePing";
 import useRoomSocket from "../hooks/useRoomSocket";
+import useMediaSession from "../hooks/useMediaSession";
 
 // Modular Components
 import RoomSidebar from "../components/RoomSidebar";
@@ -19,6 +20,8 @@ export const RoomPage = () => {
     const audioRef = useRef(null);
     const pendingSeekTimeRef = useRef(null);
     const emitRespondRef = useRef(null);
+    const isPlayingRef = useRef(false);
+    const currentTrackRef = useRef(null);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
     // Room Details
@@ -104,29 +107,47 @@ export const RoomPage = () => {
         setCurrentTrackIndex(targetTrackIndex);
 
         const targetTime = typeof syncData.currentTime === "number" ? syncData.currentTime : 0;
-        pendingSeekTimeRef.current = targetTime;
-        setCurrentTime(targetTime);
+        const currentAudio = audioRef.current;
+        const targetTrack = Array.isArray(syncData.tracks) ? syncData.tracks[targetTrackIndex] : null;
+        const sameTrackLoaded = Boolean(
+            targetTrack?.src &&
+            currentAudio?.src &&
+            currentAudio.src === targetTrack.src
+        );
+        const withinTolerance = currentAudio && Math.abs((currentAudio.currentTime || 0) - targetTime) <= 1.5;
+
+        if (!sameTrackLoaded || !withinTolerance) {
+            pendingSeekTimeRef.current = targetTime;
+            setCurrentTime(targetTime);
+        }
 
         if (syncData.isPlaying) {
             setIsPlaying(true);
-            if (audioRef.current) {
-                audioRef.current.currentTime = targetTime;
-                audioRef.current.play().catch((err) => {
-                    console.warn("Autoplay needs user interaction first:", err);
-                    setAutoplayBlocked(true);
-                });
+            if (currentAudio && sameTrackLoaded) {
+                if (!withinTolerance) {
+                    currentAudio.currentTime = targetTime;
+                }
+                if (currentAudio.paused) {
+                    currentAudio.play().catch((err) => {
+                        console.warn("Autoplay needs user interaction first:", err);
+                        setAutoplayBlocked(true);
+                    });
+                }
             }
         } else {
             setIsPlaying(false);
-            if (audioRef.current) {
-                audioRef.current.currentTime = targetTime;
-                audioRef.current.pause();
+            if (currentAudio) {
+                if (!withinTolerance) {
+                    currentAudio.currentTime = targetTime;
+                }
+                currentAudio.pause();
             }
         }
     }, []);
 
     // Socket Synchronized Callbacks
     const handleSyncPlay = useCallback(({ track, currentTime: syncTime }) => {
+        isPlayingRef.current = true;
         if (track) {
             setTracks((prev) => {
                 const idx = prev.findIndex((t) => t.id === track.id);
@@ -149,6 +170,7 @@ export const RoomPage = () => {
     }, []);
 
     const handleSyncPause = useCallback(({ currentTime: syncTime }) => {
+        isPlayingRef.current = false;
         if (audioRef.current) {
             audioRef.current.pause();
             if (typeof syncTime === "number") {
@@ -269,6 +291,32 @@ export const RoomPage = () => {
 
     const currentTrack = tracks[currentTrackIndex] || null;
 
+    useEffect(() => {
+        isPlayingRef.current = isPlaying;
+        currentTrackRef.current = currentTrack;
+    }, [isPlaying, currentTrack]);
+
+    // Keep audio volume synchronized with slider state
+    useEffect(() => {
+        if (audioRef.current) {
+            audioRef.current.volume = volume;
+        }
+    }, [volume]);
+
+    // Sync local UI state when returning from minimized/background state
+    useEffect(() => {
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible" && audioRef.current && currentTrackRef.current) {
+                setCurrentTime(audioRef.current.currentTime || 0);
+                if (isPlayingRef.current && audioRef.current.paused) {
+                    audioRef.current.play().catch(() => {});
+                }
+            }
+        };
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }, []);
+
     // Audio Handlers (with broadcast sync & host permission checks)
     const togglePlay = () => {
         if (!audioRef.current || tracks.length === 0) return;
@@ -369,6 +417,10 @@ export const RoomPage = () => {
         const newIdx = currentTrackIndex > 0 ? currentTrackIndex - 1 : tracks.length - 1;
         setCurrentTrackIndex(newIdx);
         setIsPlaying(true);
+        if (newIdx === currentTrackIndex && audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(console.error);
+        }
         if (tracks[newIdx]) {
             emitTrackChange(newIdx, tracks[newIdx]);
             emitPlay(tracks[newIdx], 0);
@@ -380,11 +432,57 @@ export const RoomPage = () => {
         const newIdx = currentTrackIndex < tracks.length - 1 ? currentTrackIndex + 1 : 0;
         setCurrentTrackIndex(newIdx);
         setIsPlaying(true);
+        if (newIdx === currentTrackIndex && audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().catch(console.error);
+        }
         if (tracks[newIdx]) {
             emitTrackChange(newIdx, tracks[newIdx]);
             emitPlay(tracks[newIdx], 0);
         }
     };
+
+    // Media Session handlers for background playback & lock-screen / headset controls
+    const handleMediaPlay = useCallback(() => {
+        if (!audioRef.current || !currentTrackRef.current) return;
+        audioRef.current.play().then(() => {
+            setAutoplayBlocked(false);
+        }).catch(console.error);
+        setIsPlaying(true);
+        if (canControl) {
+            emitPlay(currentTrackRef.current, audioRef.current.currentTime || 0);
+        }
+    }, [canControl, emitPlay]);
+
+    const handleMediaPause = useCallback(() => {
+        if (!audioRef.current) return;
+        audioRef.current.pause();
+        setIsPlaying(false);
+        if (canControl) {
+            emitPause(audioRef.current.currentTime || 0);
+        }
+    }, [canControl, emitPause]);
+
+    const handleMediaSeekTo = useCallback((seekTime) => {
+        if (!canControl || !audioRef.current || typeof seekTime !== "number") return;
+        audioRef.current.currentTime = seekTime;
+        setCurrentTime(seekTime);
+        emitSeek(seekTime);
+    }, [canControl, emitSeek]);
+
+    useMediaSession({
+        currentTrack,
+        isPlaying,
+        currentTime,
+        duration,
+        canControl,
+        hasMultipleTracks: tracks.length > 1,
+        onPlay: handleMediaPlay,
+        onPause: handleMediaPause,
+        onPrev: handlePrev,
+        onNext: handleNext,
+        onSeekTo: handleMediaSeekTo,
+    });
 
     // Auto-play when currentTrack or track index changes while isPlaying is active
     useEffect(() => {
@@ -395,42 +493,43 @@ export const RoomPage = () => {
 
     if (loading) {
         return (
-            <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0b0e", color: "#6b7280" }}>
+            <div style={{ height: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", background: "#0a0b0e", color: "#6b7280" }}>
                 Connecting to Room #{roomCode}...
             </div>
         );
     }
 
     return (
-        <div style={{ height: "100vh", width: "100vw", display: "flex", flexDirection: "column", background: "#0a0b0e", color: "#f3f4f6", overflow: "hidden", fontFamily: "var(--font-main)" }}>
+        <div style={{ height: "100dvh", width: "100vw", display: "flex", flexDirection: "column", background: "#0a0b0e", color: "#f3f4f6", overflow: "hidden", fontFamily: "var(--font-main)" }}>
             
-            {/* Hidden HTML5 Audio */}
-            {currentTrack && (
-                <audio 
-                    ref={audioRef}
-                    src={currentTrack.src}
-                    onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
-                    onLoadedMetadata={() => {
-                        if (audioRef.current) {
-                            setDuration(audioRef.current.duration || 0);
-                            if (pendingSeekTimeRef.current !== null) {
-                                audioRef.current.currentTime = pendingSeekTimeRef.current;
-                                setCurrentTime(pendingSeekTimeRef.current);
-                                pendingSeekTimeRef.current = null;
-                                if (isPlaying) {
-                                    audioRef.current.play().catch((err) => {
-                                        console.warn("Autoplay blocked by browser until user gesture:", err);
-                                        setAutoplayBlocked(true);
-                                    });
-                                }
+            {/* Persistent HTML5 Audio element (kept mounted for reliable mobile background playback) */}
+            <audio 
+                ref={audioRef}
+                src={currentTrack?.src || undefined}
+                playsInline
+                preload="auto"
+                onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
+                onPlay={() => setAutoplayBlocked(false)}
+                onLoadedMetadata={() => {
+                    if (audioRef.current) {
+                        setDuration(audioRef.current.duration || 0);
+                        if (pendingSeekTimeRef.current !== null) {
+                            audioRef.current.currentTime = pendingSeekTimeRef.current;
+                            setCurrentTime(pendingSeekTimeRef.current);
+                            pendingSeekTimeRef.current = null;
+                            if (isPlaying) {
+                                audioRef.current.play().catch((err) => {
+                                    console.warn("Autoplay blocked by browser until user gesture:", err);
+                                    setAutoplayBlocked(true);
+                                });
                             }
                         }
-                    }}
-                    onEnded={() => {
-                        handleNext();
-                    }}
-                />
-            )}
+                    }
+                }}
+                onEnded={() => {
+                    handleNext();
+                }}
+            />
 
             {/* Top Header Bar */}
             <header className="room-top-header">

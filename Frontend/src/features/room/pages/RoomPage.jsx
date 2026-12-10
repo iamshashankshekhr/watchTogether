@@ -11,6 +11,7 @@ import RoomSidebar from "../components/RoomSidebar";
 import SongQueue from "../components/SongQueue";
 import ChatBox from "../components/ChatBox";
 import PlayerBar from "../components/PlayerBar";
+import InstallAppButton from "../../../components/InstallAppButton";
 
 export const RoomPage = () => {
     const { roomCode } = useParams();
@@ -550,13 +551,16 @@ export const RoomPage = () => {
                     </div>
                 </div>
 
-                <button 
-                    onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
-                    className="btn btn-secondary room-header-leave-btn" 
-                    style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)", flexShrink: 0 }}
-                >
-                    Leave Room
-                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                    <InstallAppButton variant="header" />
+                    <button 
+                        onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
+                        className="btn btn-secondary room-header-leave-btn" 
+                        style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)", flexShrink: 0 }}
+                    >
+                        Leave Room
+                    </button>
+                </div>
             </header>
 
             {/* Browser Autoplay Notification Banner */}

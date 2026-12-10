@@ -4,6 +4,7 @@ import LoginForm from './features/auth/component/LoginForm';
 import RegisterForm from './features/auth/component/RegisterForm';
 import HomePage from './features/dashboard/pages/HomePage';
 import RoomPage from './features/room/pages/RoomPage';
+import InstallAppButton from './components/InstallAppButton';
 
 import { useAuth } from './context/AuthContext';
 
@@ -82,6 +83,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <InstallAppButton variant="floating" />
       </AuthProvider>
     </BrowserRouter>
   );

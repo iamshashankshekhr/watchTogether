@@ -31,7 +31,9 @@ export const useRoomSocket = ({
         if (!token && storedUser) {
             try {
                 token = JSON.parse(storedUser)?.token;
-            } catch (_) {}
+            } catch {
+                // Ignore malformed stored user JSON
+            }
         }
 
         const socket = io(SOCKET_URL, {
@@ -51,6 +53,11 @@ export const useRoomSocket = ({
 
         socket.on("connect_error", (err) => {
             console.warn("Socket connection note:", err.message);
+            if (err?.message?.startsWith("Authentication error:")) {
+                localStorage.removeItem("user");
+                localStorage.removeItem("token");
+                window.dispatchEvent(new Event("auth:expired"));
+            }
         });
 
         socket.on("disconnect", () => {

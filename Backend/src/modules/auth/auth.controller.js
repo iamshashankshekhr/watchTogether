@@ -2,6 +2,9 @@ import userModel from "./auth.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
+const ONE_HOUR_MS = 60 * 60 * 1000;
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
 const isProduction = process.env.NODE_ENV === "production" || Boolean(process.env.CLIENT_URL);
 const getCookieOptions = (maxAge) => ({
     httpOnly: true,
@@ -41,10 +44,10 @@ export async function register(req, res) {
         const token = jwt.sign(
             { id: user._id },
             process.env.JWT_SECRET,
-            { expiresIn: "1d" }
+            { expiresIn: "7d" }
         );
 
-        res.cookie("token", token, getCookieOptions(24 * 60 * 60 * 1000));
+        res.cookie("token", token, getCookieOptions(SEVEN_DAYS_MS));
 
         return res.status(201).json({
             message: "User registered successfully",
@@ -92,10 +95,10 @@ export async function login(req, res) {
         const token = jwt.sign(
             { id: user._id },
             process.env.JWT_SECRET,
-            { expiresIn: "1d" }
+            { expiresIn: "7d" }
         );
 
-        res.cookie("token", token, getCookieOptions(24 * 60 * 60 * 1000));
+        res.cookie("token", token, getCookieOptions(SEVEN_DAYS_MS));
 
         return res.status(200).json({
             message: "User logged in successfully",
@@ -141,9 +144,8 @@ export async function guestLogin(req, res) {
         const randomDigit = Math.floor(1000 + Math.random() * 9000);
         const guestUsername = `Guest_${randomDigit}`;
         
-        // Set expiration time for 20 minutes
-        const twentyMinutes = 20 * 60 * 1000;
-        const expiresAtDate = new Date(Date.now() + twentyMinutes);
+        // Set expiration time for 1 hour
+        const expiresAtDate = new Date(Date.now() + ONE_HOUR_MS);
         
         // Save guest user profile
         const guestUser = await userModel.create({
@@ -160,11 +162,11 @@ export async function guestLogin(req, res) {
             },
             process.env.JWT_SECRET,
             {
-                expiresIn: "20m"
+                expiresIn: "1h"
             }
         );
 
-        res.cookie("token", token, getCookieOptions(twentyMinutes));
+        res.cookie("token", token, getCookieOptions(ONE_HOUR_MS));
 
         // Return response with user and token
         return res.status(201).json({
@@ -267,7 +269,7 @@ export async function googleLogin(req, res) {
             { expiresIn: "7d" }
         );
 
-        res.cookie("token", token, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+        res.cookie("token", token, getCookieOptions(SEVEN_DAYS_MS));
 
         return res.status(200).json({
             success: true,

@@ -120,10 +120,13 @@ export const useRoomSocket = ({
             if (onRoomClosed) onRoomClosed(data);
         });
 
-        // Reconnect immediately if OS suspended socket while app was minimized
+        // Reconnect or pull latest state if OS suspended socket/timers while app was minimized
         const handleVisibilityChange = () => {
-            if (document.visibilityState === "visible" && socket && !socket.connected) {
+            if (document.visibilityState !== "visible" || !socket) return;
+            if (!socket.connected) {
                 socket.connect();
+            } else {
+                socket.emit("music:request_state", { roomCode });
             }
         };
         document.addEventListener("visibilitychange", handleVisibilityChange);

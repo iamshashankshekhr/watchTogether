@@ -173,7 +173,7 @@ const HomePage = () => {
             )}
 
             {/* Hero / Action Cards Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
                 
                 {/* Card 1: Create Watch Party */}
                 <form onSubmit={handleCreateRoom} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '20px' }}>
@@ -268,7 +268,7 @@ const HomePage = () => {
                             No saved rooms yet. Create a room above and it will stay saved right here in your account.
                         </div>
                     ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))', gap: '14px' }}>
                             {myRooms.map((r) => (
                                 <div
                                     key={r._id || r.roomCode}

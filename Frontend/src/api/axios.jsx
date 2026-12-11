@@ -14,7 +14,9 @@ apiClient.interceptors.request.use((config) => {
         if (storedUser) {
             try {
                 token = JSON.parse(storedUser)?.token;
-            } catch (_) {}
+            } catch {
+                // Ignore malformed stored user JSON
+            }
         }
     }
     if (token) {
@@ -24,5 +26,26 @@ apiClient.interceptors.request.use((config) => {
 }, (error) => {
     return Promise.reject(error);
 });
+
+// Automatically log out when backend rejects an expired or invalid session token
+apiClient.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        const status = error.response?.status;
+        const requestUrl = error.config?.url || "";
+        const isAuthAction =
+            requestUrl.includes("/auth/login") ||
+            requestUrl.includes("/auth/register") ||
+            requestUrl.includes("/auth/google") ||
+            requestUrl.includes("/auth/guest");
+
+        if ((status === 401 || status === 403) && !isAuthAction) {
+            localStorage.removeItem("user");
+            localStorage.removeItem("token");
+            window.dispatchEvent(new Event("auth:expired"));
+        }
+        return Promise.reject(error);
+    }
+);
 
 export default apiClient;

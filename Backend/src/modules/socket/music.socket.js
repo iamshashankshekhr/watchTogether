@@ -270,7 +270,16 @@ export function registerMusicHandler(io, socket) {
         });
     });
 
-    // 7. Respond to State Sync Request (from existing active member to newcomer)
+    // 7. Direct live state request (used when mobile app wakes from background)
+    socket.on("music:request_state", ({ roomCode }) => {
+        if (!roomCode) return;
+        const playback = getCalculatedPlayback(roomCode);
+        if (playback) {
+            socket.emit("music:initial_state", playback);
+        }
+    });
+
+    // 8. Respond to State Sync Request (from existing active member to newcomer)
     socket.on("music:respond_state_sync", ({ targetSocketId, state }) => {
         if (!targetSocketId || !state) return;
 

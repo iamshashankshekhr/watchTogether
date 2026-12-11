@@ -19,10 +19,12 @@ export const RoomPage = () => {
     const { user } = useAuth();
 
     const audioRef = useRef(null);
+    const loadedSrcRef = useRef("");
     const pendingSeekTimeRef = useRef(null);
     const emitRespondRef = useRef(null);
     const isPlayingRef = useRef(false);
     const currentTrackRef = useRef(null);
+    const tracksRef = useRef([]);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
     // Room Details
@@ -118,6 +120,75 @@ export const RoomPage = () => {
         }
     };
 
+    const tryPlayAudio = useCallback(() => {
+        const audio = audioRef.current;
+        if (!audio || !audio.src || !isPlayingRef.current) return;
+        audio.play()
+            .then(() => {
+                setAutoplayBlocked(false);
+            })
+            .catch((err) => {
+                if (err?.name === "AbortError") return;
+                if (err?.name === "NotAllowedError") {
+                    console.warn("Autoplay blocked by browser until user gesture:", err);
+                    setAutoplayBlocked(true);
+                } else {
+                    console.warn("Audio play note:", err);
+                }
+            });
+    }, []);
+
+    const syncAudioTrack = useCallback((track, targetTime = null, shouldPlay = true) => {
+        const audio = audioRef.current;
+        isPlayingRef.current = shouldPlay;
+        setIsPlaying(shouldPlay);
+
+        if (!audio) return;
+
+        if (!track?.src) {
+            audio.pause();
+            audio.removeAttribute("src");
+            audio.load();
+            loadedSrcRef.current = "";
+            setDuration(0);
+            setCurrentTime(0);
+            return;
+        }
+
+        const isNewSource = loadedSrcRef.current !== track.src;
+        if (isNewSource) {
+            loadedSrcRef.current = track.src;
+            const seekTo = typeof targetTime === "number" ? targetTime : 0;
+            pendingSeekTimeRef.current = seekTo;
+            setCurrentTime(seekTo);
+            audio.src = track.src;
+            audio.load();
+            if (shouldPlay) {
+                tryPlayAudio();
+            } else {
+                audio.pause();
+            }
+            return;
+        }
+
+        if (typeof targetTime === "number" && Math.abs((audio.currentTime || 0) - targetTime) > 1.5) {
+            if (audio.readyState >= 1) {
+                audio.currentTime = targetTime;
+            } else {
+                pendingSeekTimeRef.current = targetTime;
+            }
+            setCurrentTime(targetTime);
+        }
+
+        if (shouldPlay) {
+            if (audio.paused) {
+                tryPlayAudio();
+            }
+        } else {
+            audio.pause();
+        }
+    }, [tryPlayAudio]);
+
     // Initial Room State Synchronization (Receives full queue + current playback time from server/host)
     const handleInitialSync = useCallback((syncData) => {
         if (!syncData) return;
@@ -125,6 +196,7 @@ export const RoomPage = () => {
 
         // 1. Synchronize Room Queue
         if (Array.isArray(syncData.tracks) && syncData.tracks.length > 0) {
+            tracksRef.current = syncData.tracks;
             setTracks(syncData.tracks);
         }
 
@@ -137,78 +209,43 @@ export const RoomPage = () => {
         const targetTrackIndex = typeof syncData.currentTrackIndex === "number" ? syncData.currentTrackIndex : 0;
         setCurrentTrackIndex(targetTrackIndex);
 
+        const activeTracks = Array.isArray(syncData.tracks) && syncData.tracks.length > 0
+            ? syncData.tracks
+            : tracksRef.current;
+        const targetTrack = syncData.currentTrack || activeTracks[targetTrackIndex] || null;
         const targetTime = typeof syncData.currentTime === "number" ? syncData.currentTime : 0;
-        const currentAudio = audioRef.current;
-        const targetTrack = Array.isArray(syncData.tracks) ? syncData.tracks[targetTrackIndex] : null;
-        const sameTrackLoaded = Boolean(
-            targetTrack?.src &&
-            currentAudio?.src &&
-            currentAudio.src === targetTrack.src
-        );
-        const withinTolerance = currentAudio && Math.abs((currentAudio.currentTime || 0) - targetTime) <= 1.5;
 
-        if (!sameTrackLoaded || !withinTolerance) {
-            pendingSeekTimeRef.current = targetTime;
-            setCurrentTime(targetTime);
-        }
-
-        if (syncData.isPlaying) {
-            setIsPlaying(true);
-            if (currentAudio && sameTrackLoaded) {
-                if (!withinTolerance) {
-                    currentAudio.currentTime = targetTime;
-                }
-                if (currentAudio.paused) {
-                    currentAudio.play().catch((err) => {
-                        console.warn("Autoplay needs user interaction first:", err);
-                        setAutoplayBlocked(true);
-                    });
-                }
-            }
-        } else {
-            setIsPlaying(false);
-            if (currentAudio) {
-                if (!withinTolerance) {
-                    currentAudio.currentTime = targetTime;
-                }
-                currentAudio.pause();
-            }
-        }
-    }, []);
+        syncAudioTrack(targetTrack, targetTime, Boolean(syncData.isPlaying));
+    }, [syncAudioTrack]);
 
     // Socket Synchronized Callbacks
     const handleSyncPlay = useCallback(({ track, currentTime: syncTime }) => {
-        isPlayingRef.current = true;
+        let resolvedTrack = track || currentTrackRef.current;
         if (track) {
-            setTracks((prev) => {
-                const idx = prev.findIndex((t) => t.id === track.id);
-                if (idx !== -1) {
-                    setCurrentTrackIndex(idx);
-                    return prev;
-                }
-                const updated = [...prev, track];
+            const existingIdx = tracksRef.current.findIndex((t) => t.id === track.id);
+            if (existingIdx !== -1) {
+                setCurrentTrackIndex(existingIdx);
+                resolvedTrack = tracksRef.current[existingIdx];
+            } else {
+                const updated = [...tracksRef.current, track];
+                tracksRef.current = updated;
+                setTracks(updated);
                 setCurrentTrackIndex(updated.length - 1);
-                return updated;
-            });
-        }
-        if (audioRef.current) {
-            if (Math.abs((audioRef.current.currentTime || 0) - (syncTime || 0)) > 1.5) {
-                audioRef.current.currentTime = syncTime || 0;
             }
-            audioRef.current.play().catch(console.error);
         }
-        setIsPlaying(true);
-    }, []);
+        syncAudioTrack(resolvedTrack, typeof syncTime === "number" ? syncTime : null, true);
+    }, [syncAudioTrack]);
 
     const handleSyncPause = useCallback(({ currentTime: syncTime }) => {
         isPlayingRef.current = false;
+        setIsPlaying(false);
         if (audioRef.current) {
             audioRef.current.pause();
             if (typeof syncTime === "number") {
                 audioRef.current.currentTime = syncTime;
+                setCurrentTime(syncTime);
             }
         }
-        setIsPlaying(false);
     }, []);
 
     const handleSyncSeek = useCallback(({ currentTime: syncTime }) => {
@@ -219,22 +256,24 @@ export const RoomPage = () => {
     }, []);
 
     const handleSyncTrackChange = useCallback(({ trackIndex, track }) => {
+        let resolvedTrack = track || null;
         if (track) {
-            setTracks((prev) => {
-                const idx = prev.findIndex((t) => t.id === track.id);
-                if (idx !== -1) {
-                    setCurrentTrackIndex(idx);
-                    return prev;
-                }
-                const updated = [...prev, track];
+            const existingIdx = tracksRef.current.findIndex((t) => t.id === track.id);
+            if (existingIdx !== -1) {
+                setCurrentTrackIndex(existingIdx);
+                resolvedTrack = tracksRef.current[existingIdx];
+            } else {
+                const updated = [...tracksRef.current, track];
+                tracksRef.current = updated;
+                setTracks(updated);
                 setCurrentTrackIndex(updated.length - 1);
-                return updated;
-            });
+            }
         } else if (typeof trackIndex === "number") {
             setCurrentTrackIndex(trackIndex);
+            resolvedTrack = tracksRef.current[trackIndex] || null;
         }
-        setIsPlaying(true);
-    }, []);
+        syncAudioTrack(resolvedTrack, 0, true);
+    }, [syncAudioTrack]);
 
     const handleSyncAddTrack = useCallback(({ track }) => {
         if (!track) return;
@@ -325,7 +364,8 @@ export const RoomPage = () => {
     useEffect(() => {
         isPlayingRef.current = isPlaying;
         currentTrackRef.current = currentTrack;
-    }, [isPlaying, currentTrack]);
+        tracksRef.current = tracks;
+    }, [isPlaying, currentTrack, tracks]);
 
     // Keep audio volume synchronized with slider state
     useEffect(() => {
@@ -340,13 +380,13 @@ export const RoomPage = () => {
             if (document.visibilityState === "visible" && audioRef.current && currentTrackRef.current) {
                 setCurrentTime(audioRef.current.currentTime || 0);
                 if (isPlayingRef.current && audioRef.current.paused) {
-                    audioRef.current.play().catch(() => {});
+                    tryPlayAudio();
                 }
             }
         };
         document.addEventListener("visibilitychange", handleVisibilityChange);
         return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-    }, []);
+    }, [tryPlayAudio]);
 
     // Audio Handlers (with broadcast sync & host permission checks)
     const togglePlay = () => {
@@ -356,12 +396,14 @@ export const RoomPage = () => {
             return;
         }
         if (isPlaying) {
+            isPlayingRef.current = false;
             audioRef.current.pause();
             setIsPlaying(false);
             emitPause(audioRef.current.currentTime || 0);
         } else {
-            audioRef.current.play().catch(console.error);
+            isPlayingRef.current = true;
             setIsPlaying(true);
+            tryPlayAudio();
             emitPlay(currentTrack, audioRef.current.currentTime || 0);
         }
     };
@@ -410,10 +452,11 @@ export const RoomPage = () => {
             return;
         }
         setCurrentTrackIndex(idx);
-        setIsPlaying(true);
-        if (tracks[idx]) {
-            emitTrackChange(idx, tracks[idx]);
-            emitPlay(tracks[idx], 0);
+        const selected = tracksRef.current[idx];
+        syncAudioTrack(selected, 0, true);
+        if (selected) {
+            emitTrackChange(idx, selected);
+            emitPlay(selected, 0);
         }
     };
 
@@ -422,39 +465,34 @@ export const RoomPage = () => {
             alert("Playback controls are restricted to Host Only.");
             return;
         }
-        setTracks((prev) => {
-            const existingIdx = prev.findIndex((t) => t.id === track.id);
-            if (existingIdx !== -1) {
-                setCurrentTrackIndex(existingIdx);
-                setIsPlaying(true);
-                emitTrackChange(existingIdx, track);
-                emitPlay(track, 0);
-                return prev;
-            } else {
-                const updated = [...prev, track];
-                const newIdx = updated.length - 1;
-                setCurrentTrackIndex(newIdx);
-                setIsPlaying(true);
-                emitAddTrack(track);
-                emitTrackChange(newIdx, track);
-                emitPlay(track, 0);
-                return updated;
-            }
-        });
+        const existingIdx = tracksRef.current.findIndex((t) => t.id === track.id);
+        if (existingIdx !== -1) {
+            setCurrentTrackIndex(existingIdx);
+            syncAudioTrack(tracksRef.current[existingIdx], 0, true);
+            emitTrackChange(existingIdx, track);
+            emitPlay(track, 0);
+        } else {
+            const updated = [...tracksRef.current, track];
+            const newIdx = updated.length - 1;
+            tracksRef.current = updated;
+            setTracks(updated);
+            setCurrentTrackIndex(newIdx);
+            syncAudioTrack(track, 0, true);
+            emitAddTrack(track);
+            emitTrackChange(newIdx, track);
+            emitPlay(track, 0);
+        }
     };
 
     const handlePrev = () => {
         if (tracks.length === 0 || !canControl) return;
         const newIdx = currentTrackIndex > 0 ? currentTrackIndex - 1 : tracks.length - 1;
         setCurrentTrackIndex(newIdx);
-        setIsPlaying(true);
-        if (newIdx === currentTrackIndex && audioRef.current) {
-            audioRef.current.currentTime = 0;
-            audioRef.current.play().catch(console.error);
-        }
-        if (tracks[newIdx]) {
-            emitTrackChange(newIdx, tracks[newIdx]);
-            emitPlay(tracks[newIdx], 0);
+        const prevTrack = tracksRef.current[newIdx];
+        syncAudioTrack(prevTrack, 0, true);
+        if (prevTrack) {
+            emitTrackChange(newIdx, prevTrack);
+            emitPlay(prevTrack, 0);
         }
     };
 
@@ -462,31 +500,28 @@ export const RoomPage = () => {
         if (tracks.length === 0 || !canControl) return;
         const newIdx = currentTrackIndex < tracks.length - 1 ? currentTrackIndex + 1 : 0;
         setCurrentTrackIndex(newIdx);
-        setIsPlaying(true);
-        if (newIdx === currentTrackIndex && audioRef.current) {
-            audioRef.current.currentTime = 0;
-            audioRef.current.play().catch(console.error);
-        }
-        if (tracks[newIdx]) {
-            emitTrackChange(newIdx, tracks[newIdx]);
-            emitPlay(tracks[newIdx], 0);
+        const nextTrack = tracksRef.current[newIdx];
+        syncAudioTrack(nextTrack, 0, true);
+        if (nextTrack) {
+            emitTrackChange(newIdx, nextTrack);
+            emitPlay(nextTrack, 0);
         }
     };
 
     // Media Session handlers for background playback & lock-screen / headset controls
     const handleMediaPlay = useCallback(() => {
         if (!audioRef.current || !currentTrackRef.current) return;
-        audioRef.current.play().then(() => {
-            setAutoplayBlocked(false);
-        }).catch(console.error);
+        isPlayingRef.current = true;
         setIsPlaying(true);
+        tryPlayAudio();
         if (canControl) {
             emitPlay(currentTrackRef.current, audioRef.current.currentTime || 0);
         }
-    }, [canControl, emitPlay]);
+    }, [canControl, emitPlay, tryPlayAudio]);
 
     const handleMediaPause = useCallback(() => {
         if (!audioRef.current) return;
+        isPlayingRef.current = false;
         audioRef.current.pause();
         setIsPlaying(false);
         if (canControl) {
@@ -515,12 +550,13 @@ export const RoomPage = () => {
         onSeekTo: handleMediaSeekTo,
     });
 
-    // Auto-play when currentTrack or track index changes while isPlaying is active
+    // Fallback safety sync if currentTrack changes via state without direct syncAudioTrack call
     useEffect(() => {
-        if (audioRef.current && currentTrack && isPlaying) {
-            audioRef.current.play().catch(console.error);
+        const nextSrc = currentTrack?.src || "";
+        if (loadedSrcRef.current !== nextSrc) {
+            syncAudioTrack(currentTrack, pendingSeekTimeRef.current ?? 0, isPlayingRef.current);
         }
-    }, [currentTrackIndex, tracks]);
+    }, [currentTrack, syncAudioTrack]);
 
     if (loading) {
         return (
@@ -533,28 +569,29 @@ export const RoomPage = () => {
     return (
         <div style={{ height: "100dvh", width: "100vw", display: "flex", flexDirection: "column", background: "#0a0b0e", color: "#f3f4f6", overflow: "hidden", fontFamily: "var(--font-main)" }}>
             
-            {/* Persistent HTML5 Audio element (kept mounted for reliable mobile background playback) */}
+            {/* Persistent HTML5 Audio element (src managed imperatively for seamless background track switches) */}
             <audio 
                 ref={audioRef}
-                src={currentTrack?.src || undefined}
                 playsInline
                 preload="auto"
                 onTimeUpdate={() => setCurrentTime(audioRef.current?.currentTime || 0)}
                 onPlay={() => setAutoplayBlocked(false)}
                 onLoadedMetadata={() => {
-                    if (audioRef.current) {
-                        setDuration(audioRef.current.duration || 0);
-                        if (pendingSeekTimeRef.current !== null) {
-                            audioRef.current.currentTime = pendingSeekTimeRef.current;
-                            setCurrentTime(pendingSeekTimeRef.current);
-                            pendingSeekTimeRef.current = null;
-                            if (isPlaying) {
-                                audioRef.current.play().catch((err) => {
-                                    console.warn("Autoplay blocked by browser until user gesture:", err);
-                                    setAutoplayBlocked(true);
-                                });
-                            }
-                        }
+                    const audio = audioRef.current;
+                    if (!audio) return;
+                    setDuration(audio.duration || 0);
+                    if (pendingSeekTimeRef.current !== null) {
+                        audio.currentTime = pendingSeekTimeRef.current;
+                        setCurrentTime(pendingSeekTimeRef.current);
+                        pendingSeekTimeRef.current = null;
+                    }
+                    if (isPlayingRef.current && audio.paused) {
+                        tryPlayAudio();
+                    }
+                }}
+                onCanPlay={() => {
+                    if (isPlayingRef.current && audioRef.current?.paused) {
+                        tryPlayAudio();
                     }
                 }}
                 onEnded={() => {
@@ -566,14 +603,20 @@ export const RoomPage = () => {
             <header className="room-top-header">
                 <div className="room-header-left">
                     <div className="room-header-brand">
-                        <img src="/favicon.svg" alt="WatchTogether" style={{ width: "20px", height: "20px" }} />
-                        <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
+                        <img src="/favicon.svg" alt="WatchTogether" style={{ width: "20px", height: "20px", flexShrink: 0 }} />
+                        <span className="room-header-brand-text" style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>
+                            WatchTogether
+                        </span>
                     </div>
-                    <span className="room-header-divider">|</span>
-                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>
+                    <span className="room-header-divider room-header-brand-divider">|</span>
+                    <span className="room-header-title" title={room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}>
                         {room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}
                     </span>
-                    <span className="room-header-online">{members.length || 1} online</span>
+                    <span className="room-header-online">
+                        <span className="room-online-dot" aria-hidden="true"></span>
+                        <span>{members.length || 1}</span>
+                        <span className="room-online-label"> online</span>
+                    </span>
                     <span className="room-header-divider">|</span>
                     
                     {/* Real-time Ping Display */}
@@ -583,33 +626,30 @@ export const RoomPage = () => {
                     </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                <div className="room-header-actions">
                     {canSaveThisRoom && (
                         <button
                             type="button"
                             onClick={handleToggleSaveRoom}
                             disabled={isTogglingSave}
-                            className="btn btn-secondary"
-                            style={{
-                                padding: "5px 11px",
-                                fontSize: "0.75rem",
-                                color: isSavedByMe ? "#10b981" : "var(--neon-purple)",
-                                borderColor: isSavedByMe ? "rgba(16, 185, 129, 0.45)" : "rgba(168, 85, 247, 0.45)",
-                                background: isSavedByMe ? "rgba(16, 185, 129, 0.12)" : "rgba(168, 85, 247, 0.1)",
-                                flexShrink: 0
-                            }}
+                            className={`room-save-btn ${isSavedByMe ? "saved" : ""}`}
                             title={isSavedByMe ? "Remove from your saved rooms" : "Save this room to your dashboard"}
                         >
-                            {isTogglingSave ? "..." : isSavedByMe ? "Saved ✓" : "Save Room"}
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill={isSavedByMe ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                            </svg>
+                            <span className="room-save-full">{isTogglingSave ? "..." : isSavedByMe ? "Saved" : "Save Room"}</span>
+                            <span className="room-save-short">{isTogglingSave ? "..." : isSavedByMe ? "Saved" : "Save"}</span>
                         </button>
                     )}
                     <InstallAppButton variant="header" />
                     <button 
+                        type="button"
                         onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
                         className="btn btn-secondary room-header-leave-btn" 
-                        style={{ padding: "5px 12px", fontSize: "0.75rem", color: "#ef4444", borderColor: "rgba(239, 68, 68, 0.3)", flexShrink: 0 }}
                     >
-                        Leave Room
+                        <span className="room-leave-full">Leave Room</span>
+                        <span className="room-leave-short">Leave</span>
                     </button>
                 </div>
             </header>

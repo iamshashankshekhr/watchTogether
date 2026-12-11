@@ -478,11 +478,12 @@ h1, h2, h3, h4 {
 
 /* Room Page Top Header */
 .room-top-header {
-  min-height: 44px;
+  min-height: 46px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: env(safe-area-inset-top) 16px 0;
   font-size: 0.82rem;
   color: #9ca3af;
@@ -495,8 +496,9 @@ h1, h2, h3, h4 {
 .room-header-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+  flex: 1;
   overflow: hidden;
 }
 
@@ -507,12 +509,77 @@ h1, h2, h3, h4 {
   flex-shrink: 0;
 }
 
+.room-header-title {
+  color: #e5e7eb;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .room-header-divider {
   color: rgba(255, 255, 255, 0.15);
+  flex-shrink: 0;
 }
 
 .room-header-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.room-online-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  display: none;
+}
+
+.room-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.room-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(168, 85, 247, 0.45);
+  background: rgba(168, 85, 247, 0.12);
+  color: var(--neon-purple);
+  font-family: var(--font-main);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: var(--transition-smooth);
+}
+
+.room-save-btn.saved {
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.room-header-leave-btn {
+  padding: 5px 12px;
+  font-size: 0.75rem;
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.3);
+  flex-shrink: 0;
+}
+
+.room-save-short,
+.room-leave-short {
+  display: none;
 }
 
 /* Mobile & Tablet Breakpoint (<= 640px) */
@@ -531,12 +598,12 @@ h1, h2, h3, h4 {
   }
 
   .dashboard-brand-logo {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
   }
 
   .dashboard-brand-title {
-    font-size: 1.05rem;
+    display: none;
   }
 
   .dashboard-user-actions {
@@ -554,7 +621,7 @@ h1, h2, h3, h4 {
 
   .dashboard-username {
     font-size: 0.82rem;
-    max-width: 65px;
+    max-width: 90px;
   }
 
   .dashboard-logout-btn {
@@ -564,24 +631,67 @@ h1, h2, h3, h4 {
   }
 
   .room-top-header {
-    padding: 0 10px;
+    padding: env(safe-area-inset-top) 10px 0;
+    gap: 6px;
   }
 
   .room-header-left {
-    gap: 8px;
+    gap: 7px;
+  }
+
+  .room-header-brand-text,
+  .room-header-brand-divider {
+    display: none;
+  }
+
+  .room-header-title {
+    font-size: 0.8rem;
+  }
+
+  .room-online-dot {
+    display: inline-block;
+  }
+
+  .room-online-label {
+    display: none;
   }
 
   .room-header-divider:last-of-type,
   .room-header-ping {
     display: none !important;
   }
+
+  .room-header-actions {
+    gap: 6px;
+  }
+
+  .room-save-full,
+  .room-leave-full,
+  .install-header-label {
+    display: none;
+  }
+
+  .room-save-short,
+  .room-leave-short {
+    display: inline;
+  }
+
+  .room-save-btn {
+    padding: 6px 9px;
+    font-size: 0.74rem;
+  }
+
+  .install-header-btn {
+    padding: 6px 8px;
+  }
+
+  .room-header-leave-btn {
+    padding: 6px 9px;
+    font-size: 0.74rem;
+  }
 }
 
 @media (max-width: 380px) {
-  .dashboard-brand-title {
-    font-size: 0.95rem;
-  }
-
   .dashboard-username {
     display: none;
   }

@@ -283,9 +283,13 @@ export function registerMusicHandler(io, socket) {
     socket.on("music:respond_state_sync", ({ targetSocketId, state }) => {
         if (!targetSocketId || !state) return;
 
-        // Also update server cache with host's state
+        // Ignore stale empty responses when server already holds active tracks
+        const hasIncomingTrack = Boolean(state.currentTrack) || (Array.isArray(state.tracks) && state.tracks.length > 0);
         if (socket.currentRoom) {
             const roomState = getRoomMusicState(socket.currentRoom);
+            if (!hasIncomingTrack && roomState?.tracks?.length > 0) {
+                return;
+            }
             if (Array.isArray(state.tracks) && state.tracks.length > 0) {
                 roomState.tracks = state.tracks;
             }

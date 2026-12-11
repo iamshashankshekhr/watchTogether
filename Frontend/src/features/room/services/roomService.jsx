@@ -1,16 +1,21 @@
 import apiClient from "../../../api/axios";
 
-
-export const getRoomDetails = async (roomCode) =>{
-
+export const getRoomDetails = async (roomCode) => {
     const res = await apiClient.get(`/rooms/${roomCode}`);
-    console.log(res.data)
-    return res.data
-}
+    return res.data;
+};
 
-// 2. Room Leave karna
 export const leaveRoom = async (roomCode) => {
     const res = await apiClient.post("/rooms/leave", { roomCode });
-    console.log(res.data);
+    return res.data;
+};
+
+export const saveRoom = async (roomCode) => {
+    const res = await apiClient.post(`/rooms/${roomCode}/save`);
+    return res.data;
+};
+
+export const unsaveRoom = async (roomCode) => {
+    const res = await apiClient.delete(`/rooms/${roomCode}/save`);
     return res.data;
 };

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getRoomDetails, leaveRoom } from "../services/roomService";
+import { getRoomDetails, leaveRoom, saveRoom, unsaveRoom } from "../services/roomService";
 import { useAuth } from "../../../context/AuthContext";
 import usePing from "../hooks/usePing";
 import useRoomSocket from "../hooks/useRoomSocket";
@@ -47,6 +47,8 @@ export const RoomPage = () => {
 
     // Desktop Show/Hide Chat Panel
     const [showChat, setShowChat] = useState(true);
+    const [savedOverride, setSavedOverride] = useState(null);
+    const [isTogglingSave, setIsTogglingSave] = useState(false);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth <= 900);
@@ -62,6 +64,7 @@ export const RoomPage = () => {
                 const data = await getRoomDetails(roomCode);
                 if (data?.room) {
                     setRoom(data.room);
+                    setSavedOverride(null);
                     if (data.room.member && Array.isArray(data.room.member)) {
                         setMembers(data.room.member);
                     }
@@ -69,7 +72,7 @@ export const RoomPage = () => {
             } catch (err) {
                 console.error("Room fetch error:", err);
                 if (err?.response?.status === 404) {
-                    alert("This room does not exist or has expired because all members left.");
+                    alert(err?.response?.data?.message || "This room does not exist or is currently offline.");
                     navigate("/");
                 }
             } finally {
@@ -87,6 +90,33 @@ export const RoomPage = () => {
     const currentUserId = user?._id || user?.id;
     const isHost = Boolean(hostId && currentUserId && hostId.toString() === currentUserId.toString());
     const canControl = permission === "everyone" || isHost;
+    const canSaveThisRoom = Boolean(room?.isSaved && !isHost && !user?.isGuest);
+    const isSavedByMe =
+        savedOverride !== null
+            ? savedOverride
+            : Boolean(
+                  currentUserId &&
+                  Array.isArray(room?.savedBy) &&
+                  room.savedBy.some((id) => id?.toString() === currentUserId.toString())
+              );
+
+    const handleToggleSaveRoom = async () => {
+        if (!canSaveThisRoom || isTogglingSave) return;
+        setIsTogglingSave(true);
+        try {
+            if (isSavedByMe) {
+                await unsaveRoom(roomCode);
+                setSavedOverride(false);
+            } else {
+                await saveRoom(roomCode);
+                setSavedOverride(true);
+            }
+        } catch (err) {
+            alert(err?.response?.data?.message || "Failed to update saved room.");
+        } finally {
+            setIsTogglingSave(false);
+        }
+    };
 
     // Initial Room State Synchronization (Receives full queue + current playback time from server/host)
     const handleInitialSync = useCallback((syncData) => {
@@ -540,7 +570,9 @@ export const RoomPage = () => {
                         <span style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>WatchTogether</span>
                     </div>
                     <span className="room-header-divider">|</span>
-                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>#{roomCode}</span>
+                    <span style={{ color: "#e5e7eb", fontWeight: 600 }}>
+                        {room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}
+                    </span>
                     <span className="room-header-online">{members.length || 1} online</span>
                     <span className="room-header-divider">|</span>
                     
@@ -552,6 +584,25 @@ export const RoomPage = () => {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                    {canSaveThisRoom && (
+                        <button
+                            type="button"
+                            onClick={handleToggleSaveRoom}
+                            disabled={isTogglingSave}
+                            className="btn btn-secondary"
+                            style={{
+                                padding: "5px 11px",
+                                fontSize: "0.75rem",
+                                color: isSavedByMe ? "#10b981" : "var(--neon-purple)",
+                                borderColor: isSavedByMe ? "rgba(16, 185, 129, 0.45)" : "rgba(168, 85, 247, 0.45)",
+                                background: isSavedByMe ? "rgba(16, 185, 129, 0.12)" : "rgba(168, 85, 247, 0.1)",
+                                flexShrink: 0
+                            }}
+                            title={isSavedByMe ? "Remove from your saved rooms" : "Save this room to your dashboard"}
+                        >
+                            {isTogglingSave ? "..." : isSavedByMe ? "Saved ✓" : "Save Room"}
+                        </button>
+                    )}
                     <InstallAppButton variant="header" />
                     <button 
                         onClick={() => { leaveRoom(roomCode); navigate("/"); }} 

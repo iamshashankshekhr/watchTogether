@@ -1,5 +1,18 @@
 import mongoose, { Schema } from "mongoose";
 
+const trackSchema = new mongoose.Schema(
+    {
+        id: { type: Schema.Types.Mixed, required: true },
+        title: { type: String, default: "" },
+        artist: { type: String, default: "" },
+        album: { type: String, default: "" },
+        image: { type: String, default: "" },
+        duration: { type: String, default: "" },
+        src: { type: String, default: "" }
+    },
+    { _id: false }
+);
+
 const roomSchema = new mongoose.Schema(
     {
         roomCode: {
@@ -10,9 +23,16 @@ const roomSchema = new mongoose.Schema(
             index: true,
             uppercase: true
         },
+        name: {
+            type: String,
+            trim: true,
+            default: "My Jam Room",
+            maxlength: 50
+        },
         host: {
             type: Schema.Types.ObjectId,
-            ref: "User"
+            ref: "User",
+            index: true
         },
         member: [
             {
@@ -21,9 +41,33 @@ const roomSchema = new mongoose.Schema(
                 default: []
             }
         ],
+        savedBy: [
+            {
+                type: Schema.Types.ObjectId,
+                ref: "User",
+                index: true
+            }
+        ],
+        isSaved: {
+            type: Boolean,
+            default: false
+        },
         isActive: {
             type: Boolean,
             default: true
+        },
+        tracks: {
+            type: [trackSchema],
+            default: []
+        },
+        currentTrackIndex: {
+            type: Number,
+            default: 0
+        },
+        permission: {
+            type: String,
+            enum: ["admins", "everyone"],
+            default: "admins"
         },
         currentVideo: {
             videoId: {

@@ -1,13 +1,82 @@
+import roomModel from "../room/room.model.js";
+
 // In-memory room music playback & queue state storage
 // Map<roomCode, { tracks, currentTrackIndex, currentTrack, isPlaying, currentTime, lastUpdated, permission }>
 const roomMusicStates = new Map();
+
+const MAX_SAVED_TRACKS = 100;
+
+const sanitizeTrack = (t) => ({
+    id: t.id,
+    title: t.title || "",
+    artist: t.artist || "",
+    album: t.album || "",
+    image: t.image || "",
+    duration: t.duration || "",
+    src: t.src || ""
+});
+
+/**
+ * Persists playlist & playback metadata for saved (non-guest) rooms in MongoDB.
+ */
+export function persistRoomMusicState(roomCode, state) {
+    if (!roomCode || !state) return;
+    const code = roomCode.toString().trim().toUpperCase();
+    const compactTracks = (state.tracks || []).slice(0, MAX_SAVED_TRACKS).map(sanitizeTrack);
+    const safeIndex =
+        compactTracks.length > 0
+            ? Math.min(Math.max(0, state.currentTrackIndex || 0), compactTracks.length - 1)
+            : 0;
+
+    roomModel
+        .findOneAndUpdate(
+            { roomCode: code, isSaved: true },
+            {
+                $set: {
+                    tracks: compactTracks,
+                    currentTrackIndex: safeIndex,
+                    permission: state.permission || "admins"
+                }
+            }
+        )
+        .catch((err) => console.error("Error persisting saved room tracks:", err));
+}
+
+/**
+ * Hydrates in-memory room state from MongoDB when a saved room is reopened.
+ */
+export function hydrateRoomMusicState(roomCode, roomDoc) {
+    if (!roomCode) return null;
+    const code = roomCode.toString().trim().toUpperCase();
+    if (roomMusicStates.has(code)) {
+        return roomMusicStates.get(code);
+    }
+
+    const tracks = Array.isArray(roomDoc?.tracks) ? roomDoc.tracks.map(sanitizeTrack) : [];
+    const safeIndex =
+        tracks.length > 0
+            ? Math.min(Math.max(0, roomDoc?.currentTrackIndex || 0), tracks.length - 1)
+            : 0;
+
+    const initialState = {
+        tracks,
+        currentTrackIndex: safeIndex,
+        currentTrack: tracks[safeIndex] || null,
+        isPlaying: false,
+        currentTime: 0,
+        lastUpdated: Date.now(),
+        permission: roomDoc?.permission || "admins"
+    };
+    roomMusicStates.set(code, initialState);
+    return initialState;
+}
 
 /**
  * Returns or initializes the state for a given room
  */
 export function getRoomMusicState(roomCode) {
     if (!roomCode) return null;
-    const code = roomCode.toString().toUpperCase();
+    const code = roomCode.toString().trim().toUpperCase();
     if (!roomMusicStates.has(code)) {
         roomMusicStates.set(code, {
             tracks: [],
@@ -27,7 +96,7 @@ export function getRoomMusicState(roomCode) {
  */
 export function getCalculatedPlayback(roomCode) {
     if (!roomCode) return null;
-    const code = roomCode.toString().toUpperCase();
+    const code = roomCode.toString().trim().toUpperCase();
     const state = getRoomMusicState(code);
     if (!state) return null;
 
@@ -52,30 +121,38 @@ export function getCalculatedPlayback(roomCode) {
  */
 export function cleanupRoomMusicState(roomCode) {
     if (!roomCode) return;
-    roomMusicStates.delete(roomCode.toString().toUpperCase());
+    roomMusicStates.delete(roomCode.toString().trim().toUpperCase());
 }
 
 export function registerMusicHandler(io, socket) {
     // 1. Play Event
     socket.on("music:play", ({ roomCode, track, currentTime }) => {
         if (!roomCode) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         state.isPlaying = true;
         state.currentTime = typeof currentTime === "number" ? currentTime : 0;
         state.lastUpdated = Date.now();
 
+        let tracksChanged = false;
         if (track) {
             state.currentTrack = track;
             const idx = state.tracks.findIndex((t) => t.id === track.id);
             if (idx !== -1) {
+                if (state.currentTrackIndex !== idx) tracksChanged = true;
                 state.currentTrackIndex = idx;
             } else {
                 state.tracks.push(track);
                 state.currentTrackIndex = state.tracks.length - 1;
+                tracksChanged = true;
             }
         }
 
-        socket.to(roomCode).emit("music:sync_play", {
+        if (tracksChanged) {
+            persistRoomMusicState(code, state);
+        }
+
+        socket.to(code).emit("music:sync_play", {
             track: state.currentTrack,
             currentTime: state.currentTime,
             senderId: socket.user?.id,
@@ -86,12 +163,13 @@ export function registerMusicHandler(io, socket) {
     // 2. Pause Event
     socket.on("music:pause", ({ roomCode, currentTime }) => {
         if (!roomCode) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         state.isPlaying = false;
         state.currentTime = typeof currentTime === "number" ? currentTime : state.currentTime;
         state.lastUpdated = Date.now();
 
-        socket.to(roomCode).emit("music:sync_pause", {
+        socket.to(code).emit("music:sync_pause", {
             currentTime: state.currentTime,
             senderId: socket.user?.id,
             senderName: socket.user?.name
@@ -101,11 +179,12 @@ export function registerMusicHandler(io, socket) {
     // 3. Seek Timeline Event
     socket.on("music:seek", ({ roomCode, currentTime }) => {
         if (!roomCode) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         state.currentTime = typeof currentTime === "number" ? currentTime : 0;
         state.lastUpdated = Date.now();
 
-        socket.to(roomCode).emit("music:sync_seek", {
+        socket.to(code).emit("music:sync_seek", {
             currentTime: state.currentTime,
             senderId: socket.user?.id,
             senderName: socket.user?.name
@@ -115,7 +194,8 @@ export function registerMusicHandler(io, socket) {
     // 4. Change Current Track Index Event
     socket.on("music:change_track", ({ roomCode, trackIndex, track }) => {
         if (!roomCode) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         if (typeof trackIndex === "number") {
             state.currentTrackIndex = trackIndex;
         }
@@ -137,7 +217,9 @@ export function registerMusicHandler(io, socket) {
         state.isPlaying = true;
         state.lastUpdated = Date.now();
 
-        socket.to(roomCode).emit("music:sync_track_change", {
+        persistRoomMusicState(code, state);
+
+        socket.to(code).emit("music:sync_track_change", {
             trackIndex: state.currentTrackIndex,
             track: state.currentTrack,
             senderId: socket.user?.id,
@@ -148,7 +230,8 @@ export function registerMusicHandler(io, socket) {
     // 5. Add New Track to Room Queue Event
     socket.on("music:add_track", ({ roomCode, track }) => {
         if (!roomCode || !track) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         const exists = state.tracks.some((t) => t.id === track.id);
         if (!exists) {
             state.tracks.push(track);
@@ -158,7 +241,9 @@ export function registerMusicHandler(io, socket) {
             state.currentTrackIndex = 0;
         }
 
-        socket.to(roomCode).emit("music:sync_add_track", {
+        persistRoomMusicState(code, state);
+
+        socket.to(code).emit("music:sync_add_track", {
             track,
             senderId: socket.user?.id,
             senderName: socket.user?.name
@@ -168,14 +253,17 @@ export function registerMusicHandler(io, socket) {
     // 6. Remove Track from Room Queue Event
     socket.on("music:remove_track", ({ roomCode, trackId }) => {
         if (!roomCode || !trackId) return;
-        const state = getRoomMusicState(roomCode);
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
         state.tracks = state.tracks.filter((t) => t.id !== trackId);
         if (state.currentTrackIndex >= state.tracks.length) {
             state.currentTrackIndex = Math.max(0, state.tracks.length - 1);
             state.currentTrack = state.tracks[state.currentTrackIndex] || null;
         }
 
-        socket.to(roomCode).emit("music:sync_remove_track", {
+        persistRoomMusicState(code, state);
+
+        socket.to(code).emit("music:sync_remove_track", {
             trackId,
             senderId: socket.user?.id,
             senderName: socket.user?.name

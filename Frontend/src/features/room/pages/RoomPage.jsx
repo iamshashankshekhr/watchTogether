@@ -24,6 +24,8 @@ export const RoomPage = () => {
     const emitRespondRef = useRef(null);
     const isPlayingRef = useRef(false);
     const currentTrackRef = useRef(null);
+    const currentTrackIndexRef = useRef(0);
+    const permissionRef = useRef("admins");
     const tracksRef = useRef([]);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
@@ -194,24 +196,29 @@ export const RoomPage = () => {
         if (!syncData) return;
         console.log("Synchronizing Room State with Server/Host:", syncData);
 
+        const incomingTracks = Array.isArray(syncData.tracks) ? syncData.tracks : [];
+        if (incomingTracks.length === 0 && !syncData.currentTrack && tracksRef.current.length > 0) {
+            return;
+        }
+
         // 1. Synchronize Room Queue
-        if (Array.isArray(syncData.tracks) && syncData.tracks.length > 0) {
-            tracksRef.current = syncData.tracks;
-            setTracks(syncData.tracks);
+        if (incomingTracks.length > 0) {
+            tracksRef.current = incomingTracks;
+            setTracks(incomingTracks);
         }
 
         // 2. Synchronize Room Permission
         if (syncData.permission) {
+            permissionRef.current = syncData.permission;
             setPermission(syncData.permission);
         }
 
         // 3. Synchronize Track Index & Playback Timeline
         const targetTrackIndex = typeof syncData.currentTrackIndex === "number" ? syncData.currentTrackIndex : 0;
+        currentTrackIndexRef.current = targetTrackIndex;
         setCurrentTrackIndex(targetTrackIndex);
 
-        const activeTracks = Array.isArray(syncData.tracks) && syncData.tracks.length > 0
-            ? syncData.tracks
-            : tracksRef.current;
+        const activeTracks = incomingTracks.length > 0 ? incomingTracks : tracksRef.current;
         const targetTrack = syncData.currentTrack || activeTracks[targetTrackIndex] || null;
         const targetTime = typeof syncData.currentTime === "number" ? syncData.currentTime : 0;
 
@@ -330,17 +337,16 @@ export const RoomPage = () => {
         user,
         onInitialSync: handleInitialSync,
         onRequestStateSync: (targetSocketId) => {
-            if (emitRespondRef.current) {
-                const currentAudioTime = audioRef.current?.currentTime ?? currentTime ?? 0;
-                emitRespondRef.current(targetSocketId, {
-                    tracks,
-                    currentTrackIndex,
-                    currentTrack: tracks[currentTrackIndex] || null,
-                    isPlaying,
-                    currentTime: currentAudioTime,
-                    permission
-                });
-            }
+            if (!emitRespondRef.current || tracksRef.current.length === 0) return;
+            const currentAudioTime = audioRef.current?.currentTime ?? 0;
+            emitRespondRef.current(targetSocketId, {
+                tracks: tracksRef.current,
+                currentTrackIndex: currentTrackIndexRef.current,
+                currentTrack: currentTrackRef.current || tracksRef.current[currentTrackIndexRef.current] || null,
+                isPlaying: isPlayingRef.current,
+                currentTime: currentAudioTime,
+                permission: permissionRef.current
+            });
         },
         onSyncPlay: handleSyncPlay,
         onSyncPause: handleSyncPause,
@@ -364,8 +370,26 @@ export const RoomPage = () => {
     useEffect(() => {
         isPlayingRef.current = isPlaying;
         currentTrackRef.current = currentTrack;
+        currentTrackIndexRef.current = currentTrackIndex;
+        permissionRef.current = permission;
         tracksRef.current = tracks;
-    }, [isPlaying, currentTrack, tracks]);
+    }, [isPlaying, currentTrack, currentTrackIndex, permission, tracks]);
+
+    // Unlock audio immediately on the user's first tap/key press if browser blocked initial autoplay
+    useEffect(() => {
+        if (!autoplayBlocked) return;
+        const unlockAudio = () => {
+            if (isPlayingRef.current && audioRef.current) {
+                tryPlayAudio();
+            }
+        };
+        window.addEventListener("pointerdown", unlockAudio, { once: true });
+        window.addEventListener("keydown", unlockAudio, { once: true });
+        return () => {
+            window.removeEventListener("pointerdown", unlockAudio);
+            window.removeEventListener("keydown", unlockAudio);
+        };
+    }, [autoplayBlocked, tryPlayAudio]);
 
     // Keep audio volume synchronized with slider state
     useEffect(() => {

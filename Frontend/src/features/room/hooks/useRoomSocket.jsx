@@ -22,12 +22,47 @@ export const useRoomSocket = ({
     const [isConnected, setIsConnected] = useState(false);
     const [messages, setMessages] = useState([]);
 
+    // Keep latest callback props in a ref so socket listeners never call stale closures
+    const handlersRef = useRef({
+        onInitialSync,
+        onRequestStateSync,
+        onSyncPlay,
+        onSyncPause,
+        onSyncSeek,
+        onSyncTrackChange,
+        onSyncAddTrack,
+        onSyncRemoveTrack,
+        onPermissionChanged,
+        onUserJoined,
+        onUserLeft,
+        onRoomClosed
+    });
+
+    useEffect(() => {
+        handlersRef.current = {
+            onInitialSync,
+            onRequestStateSync,
+            onSyncPlay,
+            onSyncPause,
+            onSyncSeek,
+            onSyncTrackChange,
+            onSyncAddTrack,
+            onSyncRemoveTrack,
+            onPermissionChanged,
+            onUserJoined,
+            onUserLeft,
+            onRoomClosed
+        };
+    });
+
+    const tokenFromUser = user?.token;
+
     // 1. Initialize Socket Connection
     useEffect(() => {
         if (!roomCode) return;
 
         const storedUser = localStorage.getItem("user");
-        let token = user?.token || localStorage.getItem("token");
+        let token = tokenFromUser || localStorage.getItem("token");
         if (!token && storedUser) {
             try {
                 token = JSON.parse(storedUser)?.token;
@@ -66,11 +101,11 @@ export const useRoomSocket = ({
 
         // Initial Room State & Live Sync Listeners
         socket.on("music:initial_state", (data) => {
-            if (onInitialSync) onInitialSync(data);
+            handlersRef.current.onInitialSync?.(data);
         });
 
         socket.on("room:request_state_sync", ({ targetSocketId }) => {
-            if (onRequestStateSync) onRequestStateSync(targetSocketId);
+            handlersRef.current.onRequestStateSync?.(targetSocketId);
         });
 
         // Live Chat Message
@@ -80,44 +115,44 @@ export const useRoomSocket = ({
 
         // Music Synchronization Listeners
         socket.on("music:sync_play", (data) => {
-            if (onSyncPlay) onSyncPlay(data);
+            handlersRef.current.onSyncPlay?.(data);
         });
 
         socket.on("music:sync_pause", (data) => {
-            if (onSyncPause) onSyncPause(data);
+            handlersRef.current.onSyncPause?.(data);
         });
 
         socket.on("music:sync_seek", (data) => {
-            if (onSyncSeek) onSyncSeek(data);
+            handlersRef.current.onSyncSeek?.(data);
         });
 
         socket.on("music:sync_track_change", (data) => {
-            if (onSyncTrackChange) onSyncTrackChange(data);
+            handlersRef.current.onSyncTrackChange?.(data);
         });
 
         socket.on("music:sync_add_track", (data) => {
-            if (onSyncAddTrack) onSyncAddTrack(data);
+            handlersRef.current.onSyncAddTrack?.(data);
         });
 
         socket.on("music:sync_remove_track", (data) => {
-            if (onSyncRemoveTrack) onSyncRemoveTrack(data);
+            handlersRef.current.onSyncRemoveTrack?.(data);
         });
 
         socket.on("room:permission_changed", (data) => {
-            if (onPermissionChanged) onPermissionChanged(data);
+            handlersRef.current.onPermissionChanged?.(data);
         });
 
         // Member presence listeners
         socket.on("room:user_joined", (data) => {
-            if (onUserJoined) onUserJoined(data);
+            handlersRef.current.onUserJoined?.(data);
         });
 
         socket.on("room:user_left", (data) => {
-            if (onUserLeft) onUserLeft(data);
+            handlersRef.current.onUserLeft?.(data);
         });
 
         socket.on("room:closed", (data) => {
-            if (onRoomClosed) onRoomClosed(data);
+            handlersRef.current.onRoomClosed?.(data);
         });
 
         // Reconnect or pull latest state if OS suspended socket/timers while app was minimized
@@ -137,7 +172,7 @@ export const useRoomSocket = ({
             socket.disconnect();
             socketRef.current = null;
         };
-    }, [roomCode]);
+    }, [roomCode, tokenFromUser]);
 
     // Send Live Chat Message
     const sendMessage = useCallback((text) => {

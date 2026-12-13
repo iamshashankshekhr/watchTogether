@@ -4,7 +4,7 @@ import roomModel from "../room/room.model.js";
 // Map<roomCode, { tracks, currentTrackIndex, currentTrack, isPlaying, currentTime, lastUpdated, permission }>
 const roomMusicStates = new Map();
 
-const MAX_SAVED_TRACKS = 100;
+const MAX_SAVED_TRACKS = 1000;
 
 const sanitizeTrack = (t) => ({
     id: t.id,
@@ -138,12 +138,13 @@ export function registerMusicHandler(io, socket) {
 
         let tracksChanged = false;
         if (track) {
-            state.currentTrack = track;
             const idx = state.tracks.findIndex((t) => t.id === track.id);
             if (idx !== -1) {
+                state.currentTrack = state.tracks[idx];
                 if (state.currentTrackIndex !== idx) tracksChanged = true;
                 state.currentTrackIndex = idx;
-            } else {
+            } else if (state.tracks.length < MAX_SAVED_TRACKS) {
+                state.currentTrack = track;
                 state.tracks.push(track);
                 state.currentTrackIndex = state.tracks.length - 1;
                 tracksChanged = true;
@@ -203,11 +204,12 @@ export function registerMusicHandler(io, socket) {
         }
 
         if (track) {
-            state.currentTrack = track;
             const idx = state.tracks.findIndex((t) => t.id === track.id);
             if (idx !== -1) {
+                state.currentTrack = state.tracks[idx];
                 state.currentTrackIndex = idx;
-            } else {
+            } else if (state.tracks.length < MAX_SAVED_TRACKS) {
+                state.currentTrack = track;
                 state.tracks.push(track);
                 state.currentTrackIndex = state.tracks.length - 1;
             }
@@ -236,6 +238,13 @@ export function registerMusicHandler(io, socket) {
         const state = getRoomMusicState(code);
         const exists = state.tracks.some((t) => t.id === track.id);
         if (!exists) {
+            if (state.tracks.length >= MAX_SAVED_TRACKS) {
+                socket.emit("music:limit_reached", {
+                    limit: MAX_SAVED_TRACKS,
+                    message: `Queue limit reached (${MAX_SAVED_TRACKS} songs max per jam).`
+                });
+                return;
+            }
             state.tracks.push(track);
         }
         if (!state.currentTrack && state.tracks.length > 0) {

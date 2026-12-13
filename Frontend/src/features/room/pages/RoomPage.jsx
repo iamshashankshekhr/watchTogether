@@ -14,6 +14,8 @@ import PlayerBar from "../components/PlayerBar";
 import InstallAppButton from "../../../components/InstallAppButton";
 import YouTubePlayer from "../components/YouTubePlayer";
 
+const MAX_ROOM_TRACKS = 1000;
+
 const isYouTubeTrack = (track) => Boolean(track && (track.source === "youtube" || track.videoId));
 
 export const RoomPage = () => {
@@ -498,7 +500,15 @@ export const RoomPage = () => {
     };
 
     const handleAddTrack = (newTrack) => {
-        setTracks((prev) => [...prev, newTrack]);
+        if (!newTrack) return;
+        if (tracksRef.current.some((t) => t.id === newTrack.id)) return;
+        if (tracksRef.current.length >= MAX_ROOM_TRACKS) {
+            alert(`Queue limit reached (max ${MAX_ROOM_TRACKS} songs per jam).`);
+            return;
+        }
+        const updated = [...tracksRef.current, newTrack];
+        tracksRef.current = updated;
+        setTracks(updated);
         emitAddTrack(newTrack);
     };
 
@@ -543,6 +553,10 @@ export const RoomPage = () => {
             emitTrackChange(existingIdx, track);
             emitPlay(track, 0);
         } else {
+            if (tracksRef.current.length >= MAX_ROOM_TRACKS) {
+                alert(`Queue limit reached (max ${MAX_ROOM_TRACKS} songs per jam).`);
+                return;
+            }
             const updated = [...tracksRef.current, track];
             const newIdx = updated.length - 1;
             tracksRef.current = updated;

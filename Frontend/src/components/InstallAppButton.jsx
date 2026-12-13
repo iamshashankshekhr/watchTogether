@@ -98,8 +98,8 @@ const InstallAppButton = ({ variant = "floating" }) => {
                                 ? "install-fab am-desktop-only"
                                 : "install-fab"
                 }
-                title="Download WatchTogether App"
-                aria-label="Download WatchTogether App"
+                title="Download mehfeel App"
+                aria-label="Download mehfeel App"
             >
                 <svg
                     width={variant === "header" ? "15" : variant === "tab" ? "20" : "18"}
@@ -129,9 +129,9 @@ const InstallAppButton = ({ variant = "floating" }) => {
             >
                 <div className="install-dialog-header">
                     <div className="install-dialog-brand">
-                        <img src="/favicon.svg" alt="" width="28" height="28" />
-                        <h1 id="install-dialog-title" className="install-dialog-title">
-                            Get WatchTogether App
+                        <img src="/favicon.svg" alt="" width="40" height="40" style={{ borderRadius: "10px", flexShrink: 0 }} />
+                        <h1 id="install-dialog-title" className="install-dialog-title" style={{ fontSize: "1.05rem" }}>
+                            Get mehfeel App
                         </h1>
                     </div>
                     <button
@@ -145,7 +145,7 @@ const InstallAppButton = ({ variant = "floating" }) => {
                 </div>
 
                 <p className="install-dialog-subtitle">
-                    Install WatchTogether on your device for instant launch and background music playback even when minimized.
+                    Install mehfeel on your device for instant launch and background music playback even when minimized.
                 </p>
 
                 <div className="install-dialog-steps">
@@ -190,7 +190,13 @@ const InstallAppButton = ({ variant = "floating" }) => {
                             <div className="install-step">
                                 <span className="install-step-num">2</span>
                                 <span>
-                                    Or open browser menu <strong>⋮</strong> → <strong>Cast, save, and share</strong> → <strong>Install WatchTogether</strong>.
+                                    Or open browser menu <strong>⋮</strong> → <strong>Cast, save, and share</strong> → <strong>Install mehfeel</strong>.
+                                </span>
+                            </div>
+                            <div className="install-step">
+                                <span className="install-step-num">3</span>
+                                <span>
+                                    <a href="https://www.imshashank.space/" target="blank" > Contact Developer Shashank</a>
                                 </span>
                             </div>
                         </>

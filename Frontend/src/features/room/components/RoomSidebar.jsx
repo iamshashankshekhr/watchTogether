@@ -44,6 +44,14 @@ const RoomSidebar = ({
                 overflowY: "auto"
             }}
         >
+            {/* Brand Header on Desktop */}
+            {!isMobile && (
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", paddingBottom: "4px" }}>
+                    <img src="/favicon.svg" alt="mehfeel" style={{ width: "42px", height: "42px", borderRadius: "11px", flexShrink: 0 }} />
+                    <span style={{ fontSize: "1.15rem", fontWeight: 700, color: "#ffffff", letterSpacing: "-0.02em" }}>mehfeel</span>
+                </div>
+            )}
+
             {/* Room Code & Invite Card */}
             <div className="card" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "12px" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>

@@ -48,8 +48,9 @@ const LoginForm = () => {
             
             {/* Title */}
             <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-                <h2 className="text-gradient" style={{ fontSize: '1.8rem', marginBottom: '6px' }}>Welcome</h2>
-                <p className="text-muted" style={{ fontSize: '0.9rem' }}>Enter your details to join your friends</p>
+                <img src="/favicon.svg" alt="mehfeel Logo" style={{ width: '76px', height: '76px', margin: '0 auto 12px', display: 'block', borderRadius: '20px' }} />
+                <h2 className="text-gradient" style={{ fontSize: '1.45rem', marginBottom: '6px' }}>mehfeel</h2>
+                <p className="text-muted" style={{ fontSize: '0.88rem' }}>Enter your details to join your friends</p>
             </div>
 
             {/* Error Message */}

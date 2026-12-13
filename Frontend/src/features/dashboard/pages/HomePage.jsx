@@ -163,9 +163,25 @@ const HomePage = () => {
             {/* Top Apple Music Style Header */}
             <header className="am-dashboard-top">
                 <div className="am-dashboard-heading">
-                    <img src="/favicon.svg" alt="WatchTogether" style={{ width: "30px", height: "30px", flexShrink: 0 }} />
-                    <h1 className="am-dashboard-title">
-                        {isMobile ? (mobileTab === "library" ? "Library" : "Home") : "WatchTogether"}
+                    <img
+                        src="/favicon.svg"
+                        alt="mehfeel"
+                        style={{
+                            width: isMobile ? "42px" : "48px",
+                            height: isMobile ? "42px" : "48px",
+                            borderRadius: "12px",
+                            flexShrink: 0
+                        }}
+                    />
+                    <h1
+                        className="am-dashboard-title"
+                        style={{
+                            fontSize: isMobile ? "1.28rem" : "1.45rem",
+                            fontWeight: 700,
+                            letterSpacing: "-0.02em"
+                        }}
+                    >
+                        {isMobile ? (mobileTab === "library" ? "Library" : "mehfeel") : "mehfeel"}
                     </h1>
                 </div>
 

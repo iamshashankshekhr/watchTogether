@@ -1,26 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
   <defs>
-    <linearGradient id="wtGradient" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00f0ff" />
-      <stop offset="50%" stop-color="#8b5cf6" />
-      <stop offset="100%" stop-color="#ec4899" />
-    </linearGradient>
-    <linearGradient id="wtCyan" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#00f0ff" />
-      <stop offset="100%" stop-color="#3b82f6" />
-    </linearGradient>
+    <clipPath id="leftCircleClip">
+      <circle cx="38" cy="50" r="24" />
+    </clipPath>
   </defs>
 
-  <!-- Rounded Squircle Dark Container -->
-  <rect x="4" y="4" width="56" height="56" rx="16" fill="#0d0f18" stroke="url(#wtGradient)" stroke-width="2.5" />
+  <!-- Indigo Rounded Squircle Background -->
+  <rect x="2" y="2" width="96" height="96" rx="24" fill="#3c3288" />
 
-  <!-- Left Audio Sync Bars -->
-  <rect x="15" y="26" width="3.5" height="12" rx="1.75" fill="#00f0ff" opacity="0.75" />
-  <rect x="21" y="20" width="3.5" height="24" rx="1.75" fill="url(#wtCyan)" />
+  <!-- Left Periwinkle-Violet Circle -->
+  <circle cx="38" cy="50" r="24" fill="#7f77dc" />
 
-  <!-- Center Play Synchronizer -->
-  <path d="M29 20.5L43.5 32L29 43.5V20.5Z" fill="url(#wtGradient)" />
+  <!-- Right Coral-Peach Circle -->
+  <circle cx="62" cy="50" r="24" fill="#f8967b" />
 
-  <!-- Right Audio Sync Bar -->
-  <rect x="47.5" y="24" width="3.5" height="16" rx="1.75" fill="#ec4899" opacity="0.85" />
+  <!-- Exact Blended Overlap Lens -->
+  <circle cx="62" cy="50" r="24" fill="#ee7b76" clip-path="url(#leftCircleClip)" />
+
+  <!-- Center White Play + Eighth-Note Hybrid Icon -->
+  <g fill="#ffffff">
+    <!-- Rounded Play Triangle -->
+    <path d="M44 43.2 C44 41.3 46.1 40.2 47.7 41.2 L58.6 48.0 C60.1 49.0 60.1 51.0 58.6 52.0 L47.7 58.8 C46.1 59.8 44 58.7 44 56.8 Z" />
+    <!-- Note Stem & Flag -->
+    <path d="M53.2 31.5 C53.2 30.8 53.9 30.3 54.6 30.6 C58.8 32.3 63.8 36.2 63.8 42.4 C63.8 44.3 63.3 45.8 62.6 46.9 C62.1 47.7 61.1 47.4 61.1 46.5 C61.2 43.2 59.4 40.3 56.5 39.1 L56.5 50.6 L53.2 50.6 Z" />
+  </g>
 </svg>

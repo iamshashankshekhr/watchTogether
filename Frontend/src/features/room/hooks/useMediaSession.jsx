@@ -55,9 +55,9 @@ export function useMediaSession({
         const artworkSrc = currentTrack.image || "/pwa-512x512.png";
         try {
             navigator.mediaSession.metadata = new window.MediaMetadata({
-                title: currentTrack.title || "WatchTogether",
-                artist: currentTrack.artist || "WatchTogether Room",
-                album: "WatchTogether",
+                title: currentTrack.title || "mehfeel",
+                artist: currentTrack.artist || "mehfeel Room",
+                album: "mehfeel",
                 artwork: [
                     { src: artworkSrc, sizes: "512x512", type: "image/png" },
                 ],

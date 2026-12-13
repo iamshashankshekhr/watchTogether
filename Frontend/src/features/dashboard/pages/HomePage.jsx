@@ -2,6 +2,24 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { createRoom, joinRoom, getMyRooms, deleteRoom, unsaveRoom } from "../services/dashboardService";
+import InstallAppButton from "../../../components/InstallAppButton";
+
+const ROOM_GRADIENTS = [
+    "radial-gradient(circle at 30% 30%, #f59e0b 0%, #92400e 48%, #291808 100%)",
+    "radial-gradient(circle at 70% 25%, #34d399 0%, #047857 48%, #06281e 100%)",
+    "radial-gradient(circle at 40% 30%, #fa243c 0%, #9f1239 50%, #2a0714 100%)",
+    "radial-gradient(circle at 65% 30%, #60a5fa 0%, #1d4ed8 50%, #0b163b 100%)",
+    "radial-gradient(circle at 35% 35%, #c084fc 0%, #6d28d9 50%, #1d0c3d 100%)",
+    "radial-gradient(circle at 60% 35%, #fb7185 0%, #be123c 50%, #2f0915 100%)"
+];
+
+function getRoomGradient(seed = "") {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+        hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+    }
+    return ROOM_GRADIENTS[Math.abs(hash) % ROOM_GRADIENTS.length];
+}
 
 const HomePage = () => {
     const [roomName, setRoomName] = useState("");
@@ -14,11 +32,19 @@ const HomePage = () => {
     const [myRooms, setMyRooms] = useState([]);
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
+    const [mobileTab, setMobileTab] = useState("home"); // "home" | "library"
+    const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const isGuest = Boolean(user?.isGuest);
     const [loadingRooms, setLoadingRooms] = useState(!isGuest);
+
+    useEffect(() => {
+        const handleResize = () => setIsMobile(window.innerWidth <= 900);
+        window.addEventListener("resize", handleResize);
+        return () => window.removeEventListener("resize", handleResize);
+    }, []);
 
     useEffect(() => {
         if (isGuest) return;
@@ -44,19 +70,16 @@ const HomePage = () => {
         };
     }, [isGuest]);
 
-    // 1. Create Room Handler
     const handleCreateRoom = async (e) => {
         if (e) e.preventDefault();
         setIsCreating(true);
         setError("");
-        setStatusMessage("Creating room on backend...");
+        setStatusMessage("Creating room...");
 
         try {
             const data = await createRoom(roomName.trim());
-            setStatusMessage(`Room created! Code: ${data.room.roomCode}`);
             navigate(`/room/${data.room.roomCode}`);
         } catch (err) {
-            console.error("Create Room Error", err.response?.data || err.message);
             setError(err.response?.data?.message || "Failed to create room");
             setStatusMessage("");
         } finally {
@@ -64,7 +87,6 @@ const HomePage = () => {
         }
     };
 
-    // 2. Join Room Handler (or Open Saved Room)
     const handleJoinByCode = async (targetCode) => {
         const cleanCode = targetCode?.trim().toUpperCase();
         if (!cleanCode) {
@@ -75,11 +97,9 @@ const HomePage = () => {
         setError("");
         try {
             const data = await joinRoom(cleanCode);
-            setStatusMessage(`Joined room: ${data.room.roomCode}`);
             navigate(`/room/${data.room.roomCode}`);
             return true;
         } catch (err) {
-            console.error("Join Room Error", err.response?.data || err.message);
             setError(err.response?.data?.message || "Invalid or inactive room code");
             setStatusMessage("");
             return false;
@@ -93,15 +113,19 @@ const HomePage = () => {
             return;
         }
         setIsJoining(true);
-        setStatusMessage(`Joining room ${joinCode.trim()}...`);
+        setStatusMessage(`Joining #${joinCode.trim()}...`);
         await handleJoinByCode(joinCode);
         setIsJoining(false);
     };
 
-    const handleOpenSavedRoom = async (roomCode) => {
-        setOpeningCode(roomCode);
-        setStatusMessage(`Opening saved room #${roomCode}...`);
-        await handleJoinByCode(roomCode);
+    const handleOpenSavedRoom = async (roomItem) => {
+        if (!roomItem.isHost && !roomItem.isActive) {
+            setError("Host is offline right now. You can join when the host opens this room.");
+            return;
+        }
+        setOpeningCode(roomItem.roomCode);
+        setStatusMessage(`Opening #${roomItem.roomCode}...`);
+        await handleJoinByCode(roomItem.roomCode);
         setOpeningCode(null);
     };
 
@@ -115,7 +139,7 @@ const HomePage = () => {
                 setStatusMessage(`Room #${targetCode} deleted.`);
             } else {
                 await unsaveRoom(targetCode);
-                setStatusMessage(`Room #${targetCode} removed from your saved list.`);
+                setStatusMessage(`Room #${targetCode} removed.`);
             }
             setMyRooms((prev) => prev.filter((r) => r.roomCode !== targetCode));
             setConfirmDeleteCode(null);
@@ -126,69 +150,71 @@ const HomePage = () => {
         }
     };
 
-    // 3. Logout Handler
     const handleLogout = () => {
         logout();
         navigate("/login");
     };
 
+    const showHomeSection = !isMobile || mobileTab === "home";
+    const showLibrarySection = !isMobile || mobileTab === "library";
+
     return (
-        <div style={{ width: '100%', maxWidth: '900px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '26px', paddingBottom: '64px' }}>
-            
-            {/* Top Navbar */}
-            <header className="glass-card dashboard-header">
-                <div className="dashboard-brand">
-                    <img src="/favicon.svg" alt="WatchTogether Logo" className="dashboard-brand-logo" />
-                    <h1 className="text-gradient dashboard-brand-title">WatchTogether</h1>
+        <div className="am-dashboard-shell">
+            {/* Top Apple Music Style Header */}
+            <header className="am-dashboard-top">
+                <div className="am-dashboard-heading">
+                    <img src="/favicon.svg" alt="WatchTogether" style={{ width: "30px", height: "30px", flexShrink: 0 }} />
+                    <h1 className="am-dashboard-title">
+                        {isMobile ? (mobileTab === "library" ? "Library" : "Home") : "WatchTogether"}
+                    </h1>
                 </div>
 
-                <div className="dashboard-user-actions">
-                    <div className="dashboard-user-badge-wrap">
-                        <span className={isGuest ? "badge badge-purple" : "badge badge-cyan"}>
-                            {isGuest ? "Guest" : "Member"}
-                        </span>
-                        <span className="dashboard-username" title={user?.name || "User"}>
-                            {user?.name || "User"}
-                        </span>
-                    </div>
-
-                    <button onClick={handleLogout} className="btn btn-secondary dashboard-logout-btn">
+                <div className="am-dashboard-actions">
+                    <span className={isGuest ? "badge badge-purple" : "badge badge-cyan"}>
+                        {isGuest ? "Guest" : user?.name?.split(" ")[0] || "Member"}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="btn btn-secondary"
+                        style={{ padding: "8px 14px", fontSize: "0.82rem", borderRadius: "999px" }}
+                    >
                         Logout
                     </button>
                 </div>
             </header>
 
-            {/* Notification / Status Message */}
             {statusMessage && (
-                <div style={{ padding: '12px 18px', background: 'rgba(0, 240, 255, 0.1)', border: '1px solid var(--neon-cyan)', borderRadius: 'var(--radius-md)', color: 'var(--neon-cyan)', fontSize: '0.9rem' }}>
+                <div style={{ padding: "12px 16px", background: "rgba(48, 209, 88, 0.12)", border: "1px solid rgba(48, 209, 88, 0.35)", borderRadius: "14px", color: "#6ee79c", fontSize: "0.88rem" }}>
                     {statusMessage}
                 </div>
             )}
 
-            {/* Error Message */}
             {error && (
-                <div style={{ padding: '12px 18px', background: 'rgba(255, 51, 102, 0.1)', border: '1px solid var(--neon-red)', borderRadius: 'var(--radius-md)', color: 'var(--neon-red)', fontSize: '0.9rem' }}>
+                <div style={{ padding: "12px 16px", background: "rgba(255, 69, 58, 0.12)", border: "1px solid rgba(255, 69, 58, 0.38)", borderRadius: "14px", color: "#ff6961", fontSize: "0.88rem" }}>
                     {error}
                 </div>
             )}
 
-            {/* Hero / Action Cards Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
-                
-                {/* Card 1: Create Watch Party */}
-                <form onSubmit={handleCreateRoom} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '20px' }}>
-                    <div>
-                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Create Room</h2>
-                        <p className="text-muted" style={{ fontSize: '0.9rem', lineHeight: '1.5' }}>
-                            {isGuest
-                                ? "Start a temporary guest room with a 6-digit code. Guest rooms expire when empty."
-                                : "Start a new room saved to your account. All songs you add stay saved until you delete the room."}
-                        </p>
-                    </div>
+            {/* Home Section: Create & Join Cards */}
+            {showHomeSection && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "16px" }}>
+                    {/* Create Room */}
+                    <form onSubmit={handleCreateRoom} className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
+                        <div>
+                            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--am-red)", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: "6px" }}>
+                                Start Listening
+                            </div>
+                            <h2 style={{ fontSize: "1.3rem", marginBottom: "6px" }}>Create a Jam Room</h2>
+                            <p className="text-muted" style={{ fontSize: "0.86rem", lineHeight: 1.45 }}>
+                                {isGuest
+                                    ? "Temporary guest session. Sign in with Google or Email to save rooms."
+                                    : "Your room and playlist stay saved in your Library until you delete them."}
+                            </p>
+                        </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        {!isGuest && (
-                            <div className="input-group">
+                        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                            {!isGuest && (
                                 <input
                                     type="text"
                                     className="input-field"
@@ -197,208 +223,182 @@ const HomePage = () => {
                                     onChange={(e) => setRoomName(e.target.value)}
                                     maxLength={50}
                                 />
+                            )}
+                            <button type="submit" className="btn btn-neon" disabled={isCreating} style={{ width: "100%", borderRadius: "999px" }}>
+                                {isCreating ? "Starting..." : "Create Room"}
+                            </button>
+                        </div>
+                    </form>
+
+                    {/* Join Room */}
+                    <div className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "16px" }}>
+                        <div>
+                            <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-secondary)", letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: "6px" }}>
+                                Tune In
                             </div>
-                        )}
+                            <h2 style={{ fontSize: "1.3rem", marginBottom: "6px" }}>Join with Code</h2>
+                            <p className="text-muted" style={{ fontSize: "0.86rem", lineHeight: 1.45 }}>
+                                Enter a friend&apos;s 6-digit code to jump into their live room.
+                            </p>
+                        </div>
 
-                        <button 
-                            type="submit"
-                            className="btn btn-neon" 
-                            disabled={isCreating}
-                            style={{ width: '100%' }}
-                        >
-                            {isCreating ? "Generating Room..." : "Create New Room"}
-                        </button>
-                    </div>
-                </form>
-
-                {/* Card 2: Join Watch Party */}
-                <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '20px' }}>
-                    <div>
-                        <h2 style={{ fontSize: '1.4rem', marginBottom: '8px' }}>Join Room</h2>
-                        <p className="text-muted" style={{ fontSize: '0.9rem', lineHeight: '1.5' }}>
-                            Have a room code from a friend? Enter the 6-digit code below to join their active watch session.
-                        </p>
-                    </div>
-
-                    <form onSubmit={handleJoinRoom} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                        <div className="input-group">
-                            <input 
+                        <form onSubmit={handleJoinRoom} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                            <input
                                 type="text"
                                 className="input-field"
-                                placeholder="Enter 6-digit code (e.g. 482019)"
+                                placeholder="6-digit code (e.g. 482019)"
                                 value={joinCode}
                                 onChange={(e) => setJoinCode(e.target.value)}
                                 maxLength={6}
-                                style={{ textAlign: 'center', letterSpacing: '4px', fontSize: '1.1rem', fontWeight: 'bold' }}
+                                style={{ textAlign: "center", letterSpacing: "4px", fontSize: "1.05rem", fontWeight: 700 }}
                             />
-                        </div>
-
-                        <button 
-                            type="submit" 
-                            className="btn btn-purple" 
-                            disabled={isJoining}
-                            style={{ width: '100%' }}
-                        >
-                            {isJoining ? "Checking Code..." : "Join Room"}
-                        </button>
-                    </form>
-                </div>
-
-            </div>
-
-            {/* Saved Host Rooms Section (Non-Guest Accounts Only) */}
-            {!isGuest ? (
-                <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-                        <div>
-                            <h2 style={{ fontSize: '1.25rem', marginBottom: '4px' }}>My Saved Rooms</h2>
-                            <p className="text-muted" style={{ fontSize: '0.85rem' }}>
-                                Reopen any room in 1 click with all your saved songs. Friends can join only while you are active inside.
-                            </p>
-                        </div>
-                        <span className="badge badge-cyan">{myRooms.length} saved</span>
+                            <button type="submit" className="btn btn-purple" disabled={isJoining} style={{ width: "100%", borderRadius: "999px" }}>
+                                {isJoining ? "Joining..." : "Join Room"}
+                            </button>
+                        </form>
                     </div>
-
-                    {loadingRooms ? (
-                        <div className="text-muted" style={{ fontSize: '0.9rem', padding: '12px 0' }}>
-                            Loading your saved rooms...
-                        </div>
-                    ) : myRooms.length === 0 ? (
-                        <div style={{ padding: '16px', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-subtle)', color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-                            No saved rooms yet. Create a room above and it will stay saved right here in your account.
-                        </div>
-                    ) : (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 250px), 1fr))', gap: '14px' }}>
-                            {myRooms.map((r) => (
-                                <div
-                                    key={r._id || r.roomCode}
-                                    style={{
-                                        padding: '16px',
-                                        borderRadius: 'var(--radius-md)',
-                                        background: 'rgba(255, 255, 255, 0.03)',
-                                        border: '1px solid var(--border-subtle)',
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        justifyContent: 'space-between',
-                                        gap: '14px'
-                                    }}
-                                >
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                                            <span style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {r.name}
-                                            </span>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                                                <span
-                                                    style={{
-                                                        fontSize: '0.68rem',
-                                                        fontWeight: 700,
-                                                        padding: '2px 7px',
-                                                        borderRadius: 'var(--radius-full)',
-                                                        background: r.isHost ? 'rgba(0, 240, 255, 0.12)' : 'rgba(168, 85, 247, 0.14)',
-                                                        color: r.isHost ? 'var(--neon-cyan)' : 'var(--neon-purple)'
-                                                    }}
-                                                >
-                                                    {r.isHost ? 'Host' : 'Saved'}
-                                                </span>
-                                                <span
-                                                    style={{
-                                                        fontSize: '0.68rem',
-                                                        fontWeight: 700,
-                                                        padding: '2px 7px',
-                                                        borderRadius: 'var(--radius-full)',
-                                                        background: r.isActive ? 'rgba(0, 255, 136, 0.14)' : 'rgba(148, 163, 184, 0.12)',
-                                                        color: r.isActive ? 'var(--neon-green)' : 'var(--text-muted)'
-                                                    }}
-                                                >
-                                                    {r.isActive ? 'Live' : r.isHost ? 'Ready' : 'Offline'}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-                                            <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--neon-cyan)', fontWeight: 600 }}>
-                                                #{r.roomCode}
-                                            </span>
-                                            <span>•</span>
-                                            <span>
-                                                {r.trackCount} {r.trackCount === 1 ? 'song' : 'songs'}
-                                            </span>
-                                            {!r.isHost && r.hostName && (
-                                                <>
-                                                    <span>•</span>
-                                                    <span>by {r.hostName}</span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {confirmDeleteCode === r.roomCode ? (
-                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDeleteSavedRoom(r)}
-                                                disabled={deletingCode === r.roomCode}
-                                                className="btn btn-secondary"
-                                                style={{ flex: 1, padding: '8px 10px', fontSize: '0.8rem', color: '#ff3366', borderColor: 'rgba(255, 51, 102, 0.45)' }}
-                                            >
-                                                {deletingCode === r.roomCode ? 'Removing...' : r.isHost ? 'Confirm Delete' : 'Confirm Remove'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setConfirmDeleteCode(null)}
-                                                className="btn btn-secondary"
-                                                style={{ padding: '8px 10px', fontSize: '0.8rem' }}
-                                            >
-                                                Cancel
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOpenSavedRoom(r.roomCode)}
-                                                disabled={openingCode === r.roomCode || (!r.isHost && !r.isActive)}
-                                                className={r.isHost || r.isActive ? "btn btn-neon" : "btn btn-secondary"}
-                                                style={{
-                                                    flex: 1,
-                                                    padding: '8px 12px',
-                                                    fontSize: '0.84rem',
-                                                    opacity: (!r.isHost && !r.isActive) ? 0.6 : 1,
-                                                    cursor: (!r.isHost && !r.isActive) ? 'not-allowed' : 'pointer'
-                                                }}
-                                                title={!r.isHost && !r.isActive ? "Waiting for host to open this room" : "Enter room"}
-                                            >
-                                                {openingCode === r.roomCode
-                                                    ? 'Opening...'
-                                                    : !r.isHost && !r.isActive
-                                                        ? 'Host Offline'
-                                                        : r.isHost
-                                                            ? 'Open Room'
-                                                            : 'Join Room'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setConfirmDeleteCode(r.roomCode)}
-                                                className="btn btn-secondary"
-                                                style={{ padding: '8px 12px', fontSize: '0.82rem', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}
-                                                title={r.isHost ? "Delete saved room permanently" : "Remove from your saved rooms"}
-                                            >
-                                                {r.isHost ? 'Delete' : 'Remove'}
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </section>
-            ) : (
-                <div style={{ padding: '14px 18px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', background: 'rgba(168, 85, 247, 0.08)', color: 'var(--text-secondary)', fontSize: '0.86rem' }}>
-                    You are using a temporary Guest session. Sign in with Email or Google to permanently save rooms and song queues to your account.
                 </div>
             )}
 
+            {/* Library Section: Apple Music 2-Column Artwork Grid for Saved Rooms */}
+            {showLibrarySection && (
+                <section style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                    <div className="am-section-header">
+                        <h2 className="am-section-title">My Saved Rooms</h2>
+                        {!isGuest && (
+                            <span style={{ fontSize: "0.8rem", color: "var(--text-secondary)", fontWeight: 600 }}>
+                                {myRooms.length} {myRooms.length === 1 ? "room" : "rooms"}
+                            </span>
+                        )}
+                    </div>
+
+                    {isGuest ? (
+                        <div className="card" style={{ textAlign: "center", padding: "24px", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
+                            Guest accounts are temporary. Sign in with Email or Google to save rooms and playlists in your Library.
+                        </div>
+                    ) : loadingRooms ? (
+                        <div style={{ color: "var(--text-secondary)", fontSize: "0.9rem", padding: "12px 0" }}>
+                            Loading your Library...
+                        </div>
+                    ) : myRooms.length === 0 ? (
+                        <div className="card" style={{ textAlign: "center", padding: "26px", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
+                            No saved rooms yet. Create one in Home and it will appear right here.
+                        </div>
+                    ) : (
+                        <div className="am-rooms-grid">
+                            {myRooms.map((r) => {
+                                const canJoin = r.isHost || r.isActive;
+                                return (
+                                    <div key={r._id || r.roomCode} className="am-room-tile">
+                                        <div
+                                            onClick={() => handleOpenSavedRoom(r)}
+                                            className="am-room-cover"
+                                            style={{
+                                                background: getRoomGradient(`${r.roomCode}${r.name}`),
+                                                opacity: canJoin ? 1 : 0.6
+                                            }}
+                                        >
+                                            <div className="am-room-cover-badges">
+                                                <span className="am-room-pill">
+                                                    {r.isHost ? "Host" : "Saved"}
+                                                </span>
+                                                <span className={`am-room-pill ${r.isActive ? "live" : ""}`}>
+                                                    {openingCode === r.roomCode
+                                                        ? "..."
+                                                        : r.isActive
+                                                            ? "Live"
+                                                            : r.isHost
+                                                                ? "Ready"
+                                                                : "Offline"}
+                                                </span>
+                                            </div>
+
+                                            <div className="am-room-cover-title">{r.name}</div>
+                                        </div>
+
+                                        <div className="am-room-meta-row">
+                                            <div style={{ minWidth: 0, flex: 1 }}>
+                                                <div className="am-room-meta-name">{r.name}</div>
+                                                <div className="am-room-meta-sub">
+                                                    #{r.roomCode} • {r.trackCount} {r.trackCount === 1 ? "song" : "songs"}
+                                                    {!r.isHost && r.hostName ? ` • ${r.hostName}` : ""}
+                                                </div>
+                                            </div>
+
+                                            {confirmDeleteCode === r.roomCode ? (
+                                                <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteSavedRoom(r)}
+                                                        disabled={deletingCode === r.roomCode}
+                                                        className="am-room-mini-del"
+                                                        style={{ color: "#ff453a" }}
+                                                    >
+                                                        {deletingCode === r.roomCode ? "..." : "Yes"}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setConfirmDeleteCode(null)}
+                                                        className="am-room-mini-del"
+                                                    >
+                                                        No
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setConfirmDeleteCode(r.roomCode)}
+                                                    className="am-room-mini-del"
+                                                    title={r.isHost ? "Delete room" : "Remove from Library"}
+                                                >
+                                                    {r.isHost ? "Delete" : "Remove"}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
+                </section>
+            )}
+
+            {/* Mobile Floating Frosted Bottom Tab Pill (Home / Library / Get App) */}
+            {isMobile && (
+                <div className="am-floating-dock">
+                    <nav className="am-bottom-tabs" aria-label="Dashboard navigation">
+                        <button
+                            type="button"
+                            onClick={() => setMobileTab("home")}
+                            className={`am-tab-item ${mobileTab === "home" ? "active" : ""}`}
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill={mobileTab === "home" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                                <polyline points="9 22 9 12 15 12 15 22" />
+                            </svg>
+                            <span>Home</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setMobileTab("library")}
+                            className={`am-tab-item ${mobileTab === "library" ? "active" : ""}`}
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M9 18V5l12-2v13" />
+                                <circle cx="6" cy="18" r="3" />
+                                <circle cx="18" cy="16" r="3" />
+                            </svg>
+                            <span>Library</span>
+                            {!isGuest && myRooms.length > 0 && (
+                                <span className="am-tab-badge">{myRooms.length}</span>
+                            )}
+                        </button>
+
+                        <InstallAppButton variant="tab" />
+                    </nav>
+                </div>
+            )}
         </div>
     );
 };

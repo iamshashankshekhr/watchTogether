@@ -167,3 +167,197 @@ export const searchMusic = async (req, res) => {
         });
     }
 };
+
+// Extract YouTube video ID from standard, short, embed, shorts, or YouTube Music URLs
+const extractYouTubeVideoId = (input) => {
+    if (!input || typeof input !== "string") return null;
+    const trimmed = input.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+    try {
+        const parsed = new URL(trimmed);
+        const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
+        if (host === "youtu.be") {
+            const id = parsed.pathname.split("/").filter(Boolean)[0];
+            return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        if (host === "youtube.com" || host === "m.youtube.com" || host === "music.youtube.com") {
+            const v = parsed.searchParams.get("v");
+            if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+            const parts = parsed.pathname.split("/").filter(Boolean);
+            if (["shorts", "embed", "live", "v"].includes(parts[0]) && /^[a-zA-Z0-9_-]{11}$/.test(parts[1] || "")) {
+                return parts[1];
+            }
+        }
+    } catch {
+        return null;
+    }
+    return null;
+};
+
+// Parse ISO 8601 duration (e.g. PT3M45S) into total seconds
+const parseIsoDuration = (iso) => {
+    if (!iso || typeof iso !== "string") return 0;
+    const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+    if (!match) return 0;
+    const hours = parseInt(match[1] || "0", 10);
+    const mins = parseInt(match[2] || "0", 10);
+    const secs = parseInt(match[3] || "0", 10);
+    return hours * 3600 + mins * 60 + secs;
+};
+
+const fetchYouTubeDurations = async (videoIds, apiKey) => {
+    const durationMap = new Map();
+    if (!apiKey || !videoIds.length) return durationMap;
+    try {
+        const url = `https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${encodeURIComponent(videoIds.join(","))}&key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetch(url);
+        if (!resp.ok) return durationMap;
+        const data = await resp.json();
+        for (const item of data.items || []) {
+            durationMap.set(item.id, parseIsoDuration(item.contentDetails?.duration));
+        }
+    } catch {
+        // Fallback to unknown duration if videos lookup fails
+    }
+    return durationMap;
+};
+
+const resolveYouTubeByVideoId = async (videoId, apiKey) => {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`;
+    const resp = await fetch(oembedUrl);
+    if (!resp.ok) {
+        return null;
+    }
+    const meta = await resp.json();
+    const durations = await fetchYouTubeDurations([videoId], apiKey);
+    return {
+        id: `yt_${videoId}`,
+        source: "youtube",
+        videoId,
+        title: cleanText(meta.title || "YouTube Track"),
+        artist: cleanText(meta.author_name || "YouTube"),
+        album: "YouTube",
+        image: meta.thumbnail_url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        streamUrl: "",
+        duration: durations.get(videoId) || 0,
+        year: ""
+    };
+};
+
+// GET /api/music/youtube/resolve?url=...
+export const resolveYouTubeUrl = async (req, res) => {
+    try {
+        const rawUrl = req.query.url || req.query.q;
+        const videoId = extractYouTubeVideoId(rawUrl);
+        if (!videoId) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid YouTube URL or Video ID"
+            });
+        }
+
+        const song = await resolveYouTubeByVideoId(videoId, process.env.YOUTUBE_API_KEY);
+        if (!song) {
+            return res.status(404).json({
+                success: false,
+                message: "Could not load metadata for this YouTube video (it may be private or non-embeddable)."
+            });
+        }
+
+        return res.status(200).json({ success: true, song });
+    } catch (error) {
+        console.error("Resolve YouTube URL error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to resolve YouTube video"
+        });
+    }
+};
+
+// GET /api/music/youtube/search?q=query
+export const searchYouTube = async (req, res) => {
+    try {
+        const query = req.query.q;
+        if (!query || !query.trim()) {
+            return res.status(400).json({ success: false, message: "Search query is required" });
+        }
+
+        const rawQuery = query.trim();
+        const apiKey = process.env.YOUTUBE_API_KEY;
+
+        // Allow pasting any YouTube URL directly into the search bar without needing an API key
+        const directVideoId = extractYouTubeVideoId(rawQuery);
+        if (directVideoId) {
+            const resolved = await resolveYouTubeByVideoId(directVideoId, apiKey);
+            return res.status(200).json({
+                success: true,
+                songs: resolved ? [resolved] : [],
+                count: resolved ? 1 : 0
+            });
+        }
+
+        if (!apiKey) {
+            return res.status(200).json({
+                success: true,
+                needsApiKey: true,
+                songs: [],
+                message: "Add YOUTUBE_API_KEY in Backend/.env to enable YouTube keyword search, or paste any YouTube link directly."
+            });
+        }
+
+        const ytUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=15&q=${encodeURIComponent(rawQuery)}&key=${encodeURIComponent(apiKey)}`;
+        const response = await fetch(ytUrl);
+        const data = await response.json();
+
+        if (!response.ok) {
+            const reason = data?.error?.message || "YouTube API request failed";
+            return res.status(response.status).json({
+                success: false,
+                message: reason
+            });
+        }
+
+        const items = Array.isArray(data.items) ? data.items : [];
+        const videoIds = items.map((item) => item.id?.videoId).filter(Boolean);
+        const durationMap = await fetchYouTubeDurations(videoIds, apiKey);
+
+        const songs = items
+            .map((item) => {
+                const videoId = item.id?.videoId;
+                if (!videoId) return null;
+                const snippet = item.snippet || {};
+                const thumb =
+                    snippet.thumbnails?.high?.url ||
+                    snippet.thumbnails?.medium?.url ||
+                    snippet.thumbnails?.default?.url ||
+                    `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+                return {
+                    id: `yt_${videoId}`,
+                    source: "youtube",
+                    videoId,
+                    title: cleanText(snippet.title || "YouTube Video"),
+                    artist: cleanText(snippet.channelTitle || "YouTube"),
+                    album: "YouTube",
+                    image: thumb,
+                    streamUrl: "",
+                    duration: durationMap.get(videoId) || 0,
+                    year: snippet.publishedAt ? snippet.publishedAt.substring(0, 4) : ""
+                };
+            })
+            .filter(Boolean);
+
+        return res.status(200).json({
+            success: true,
+            count: songs.length,
+            songs
+        });
+    } catch (error) {
+        console.error("YouTube search controller error:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to search YouTube"
+        });
+    }
+};

@@ -8,6 +8,8 @@ const MAX_SAVED_TRACKS = 100;
 
 const sanitizeTrack = (t) => ({
     id: t.id,
+    source: t.source || (t.videoId ? "youtube" : "jiosaavn"),
+    videoId: t.videoId || "",
     title: t.title || "",
     artist: t.artist || "",
     album: t.album || "",

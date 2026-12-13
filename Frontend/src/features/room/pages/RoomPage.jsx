@@ -57,8 +57,9 @@ export const RoomPage = () => {
     const [mobileTab, setMobileTab] = useState("queue");
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
-    // Desktop Show/Hide Chat Panel
+    // Desktop Show/Hide Chat Panel & Unread Counter
     const [showChat, setShowChat] = useState(true);
+    const [unreadChatCount, setUnreadChatCount] = useState(0);
     const [savedOverride, setSavedOverride] = useState(null);
     const [isTogglingSave, setIsTogglingSave] = useState(false);
     const [copiedInvite, setCopiedInvite] = useState(false);
@@ -104,6 +105,48 @@ export const RoomPage = () => {
     const isHost = Boolean(hostId && currentUserId && hostId.toString() === currentUserId.toString());
     const canControl = permission === "everyone" || isHost;
     const canSaveThisRoom = Boolean(room?.isSaved && !isHost && !user?.isGuest);
+
+    const isMobileRef = useRef(isMobile);
+    const mobileTabRef = useRef(mobileTab);
+    const showChatRef = useRef(showChat);
+    const currentUserIdRef = useRef(currentUserId);
+
+    useEffect(() => {
+        isMobileRef.current = isMobile;
+        mobileTabRef.current = mobileTab;
+        showChatRef.current = showChat;
+        currentUserIdRef.current = currentUserId;
+    }, [isMobile, mobileTab, showChat, currentUserId]);
+
+    const handleChatMessage = useCallback((msg) => {
+        const senderId = msg?.userId;
+        const myId = currentUserIdRef.current;
+        if (senderId && myId && senderId.toString() === myId.toString()) {
+            return;
+        }
+        const isChatVisible = isMobileRef.current
+            ? mobileTabRef.current === "chat"
+            : showChatRef.current;
+        if (!isChatVisible) {
+            setUnreadChatCount((prev) => prev + 1);
+        }
+    }, []);
+
+    const openMobileChat = useCallback(() => {
+        setMobileTab("chat");
+        setUnreadChatCount(0);
+    }, []);
+
+    const toggleDesktopChat = useCallback(() => {
+        setShowChat((prev) => {
+            const next = !prev;
+            if (next) setUnreadChatCount(0);
+            return next;
+        });
+    }, []);
+
+    const visibleUnreadCount = (isMobile ? mobileTab !== "chat" : !showChat) ? unreadChatCount : 0;
+    const formattedUnread = visibleUnreadCount > 99 ? "99+" : visibleUnreadCount;
     const isSavedByMe =
         savedOverride !== null
             ? savedOverride
@@ -392,7 +435,8 @@ export const RoomPage = () => {
         onPermissionChanged: handlePermissionChanged,
         onUserJoined: handleUserJoined,
         onUserLeft: handleUserLeft,
-        onRoomClosed: handleRoomClosed
+        onRoomClosed: handleRoomClosed,
+        onChatMessage: handleChatMessage
     });
 
     // Keep emitRespondRef updated
@@ -730,6 +774,22 @@ export const RoomPage = () => {
                 </div>
 
                 <div className="room-header-actions">
+                    {!isMobile && (
+                        <button
+                            type="button"
+                            onClick={toggleDesktopChat}
+                            className="am-circle-btn"
+                            title={showChat ? "Hide Chat" : "Open Chat"}
+                            aria-label={visibleUnreadCount > 0 ? `Open Chat (${visibleUnreadCount} unread messages)` : (showChat ? "Hide Chat" : "Open Chat")}
+                            style={showChat ? { background: "rgba(255, 255, 255, 0.16)", borderColor: "rgba(255, 255, 255, 0.3)" } : undefined}
+                        >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                            </svg>
+                            {visibleUnreadCount > 0 && <span className="am-header-badge" aria-hidden="true">{formattedUnread}</span>}
+                        </button>
+                    )}
+
                     <button
                         type="button"
                         onClick={() => {
@@ -896,7 +956,14 @@ export const RoomPage = () => {
                                 permission={permission}
                                 onPermissionChange={handlePermissionChange}
                                 showChat={mobileTab === "chat"}
-                                onToggleChat={() => setMobileTab(mobileTab === "chat" ? "queue" : "chat")}
+                                unreadChatCount={visibleUnreadCount}
+                                onToggleChat={() => {
+                                    if (mobileTab === "chat") {
+                                        setMobileTab("queue");
+                                    } else {
+                                        openMobileChat();
+                                    }
+                                }}
                             />
                         )}
                     </div>
@@ -947,14 +1014,15 @@ export const RoomPage = () => {
 
                             <button
                                 type="button"
-                                onClick={() => setMobileTab("chat")}
+                                onClick={openMobileChat}
                                 className={`am-tab-item ${mobileTab === "chat" ? "active" : ""}`}
+                                aria-label={visibleUnreadCount > 0 ? `Chat (${visibleUnreadCount} unread messages)` : "Chat"}
                             >
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                                 </svg>
                                 <span>Chat</span>
-                                {messages.length > 0 && <span className="am-tab-badge">{messages.length}</span>}
+                                {visibleUnreadCount > 0 && <span className="am-tab-badge" aria-hidden="true">{formattedUnread}</span>}
                             </button>
 
                             <button
@@ -986,7 +1054,8 @@ export const RoomPage = () => {
                             permission={permission}
                             onPermissionChange={handlePermissionChange}
                             showChat={showChat}
-                            onToggleChat={() => setShowChat((prev) => !prev)}
+                            unreadChatCount={visibleUnreadCount}
+                            onToggleChat={toggleDesktopChat}
                         />
 
                         {/* Column 2: Center YouTube Player (when active) + Songs & Queue */}

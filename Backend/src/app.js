@@ -12,7 +12,7 @@ const defaultOrigins = [
     'http://localhost:5174',
     'http://localhost:5175',
     'https://mehfeel.live',
-    'https://www.mehfeel.live'
+    'https://www.mehfeel.live',
 ];
 const clientOrigins = process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map(url => url.trim()) : [];
 const allowedOrigins = [...defaultOrigins, ...clientOrigins];

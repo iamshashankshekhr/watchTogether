@@ -45,6 +45,111 @@ const cleanText = (str) => {
 const UNOFFICIAL_PATTERNS = /\b(remix|slowed|reverb|sped\s*up|speed\s*up|nightcore|8d\s*audio|lofi|lo-fi|tribute|cover|instrumental|karaoke|mashup|edit|bass\s*boosted|flip|rework|bootleg)\b/i;
 
 // GET /api/music/search?q=query
+const BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    Accept: "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    Referer: "https://www.jiosaavn.com/",
+    Origin: "https://www.jiosaavn.com"
+};
+
+const fetchSaavnOfficial = async (searchQ) => {
+    const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&n=45&p=1&q=${encodeURIComponent(searchQ)}`;
+    const response = await fetch(saavnUrl, {
+        headers: BROWSER_HEADERS,
+        signal: AbortSignal.timeout(7000)
+    });
+
+    if (!response.ok) {
+        throw new Error(`JioSaavn official HTTP ${response.status}`);
+    }
+
+    const rawText = await response.text();
+    const data = JSON.parse(rawText);
+
+    if (!data || !Array.isArray(data.results)) {
+        return [];
+    }
+
+    return data.results
+        .map((item) => {
+            const enc = item.more_info?.encrypted_media_url || item.encrypted_media_url;
+            const streamUrl = decryptMediaUrl(enc);
+            if (!streamUrl) return null;
+
+            let artist = "";
+            if (item.more_info?.artistMap?.primary_artists?.length > 0) {
+                artist = item.more_info.artistMap.primary_artists.map((a) => a.name).join(", ");
+            } else if (item.primary_artists) {
+                artist = cleanText(item.primary_artists);
+            } else if (item.more_info?.music) {
+                artist = cleanText(item.more_info.music);
+            } else {
+                artist = "Unknown Artist";
+            }
+
+            return {
+                id: item.id,
+                title: cleanText(item.title || item.song || "Unknown Track"),
+                artist,
+                album: cleanText(item.more_info?.album || item.album || ""),
+                image: formatImageUrl(item.image),
+                streamUrl,
+                duration: parseInt(item.more_info?.duration || item.duration, 10) || 0,
+                year: item.year || item.more_info?.release_date?.substring(0, 4) || "",
+                playCount: parseInt(item.play_count || item.more_info?.play_count || 0, 10) || 0
+            };
+        })
+        .filter(Boolean);
+};
+
+const fetchSaavnMirror = async (searchQ) => {
+    const mirrorUrl = `https://jiosaavn-api-privatecvc2.vercel.app/search/songs?query=${encodeURIComponent(searchQ)}&limit=40`;
+    const response = await fetch(mirrorUrl, {
+        headers: { Accept: "application/json", "User-Agent": BROWSER_HEADERS["User-Agent"] },
+        signal: AbortSignal.timeout(8000)
+    });
+
+    if (!response.ok) {
+        throw new Error(`JioSaavn mirror HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+    const results = data?.data?.results;
+    if (!Array.isArray(results)) {
+        return [];
+    }
+
+    return results
+        .map((item) => {
+            const downloads = Array.isArray(item.downloadUrl) ? item.downloadUrl : [];
+            const streamUrl =
+                downloads.find((d) => d.quality === "320kbps")?.link ||
+                downloads[downloads.length - 1]?.link ||
+                "";
+            if (!streamUrl) return null;
+
+            const images = Array.isArray(item.image) ? item.image : [];
+            const rawImage =
+                images.find((i) => i.quality === "500x500")?.link ||
+                images[images.length - 1]?.link ||
+                "";
+
+            return {
+                id: item.id,
+                title: cleanText(item.name || item.title || "Unknown Track"),
+                artist: cleanText(item.primaryArtists || "Unknown Artist"),
+                album: cleanText(item.album?.name || item.album || ""),
+                image: formatImageUrl(rawImage),
+                streamUrl: streamUrl.replace("http://", "https://"),
+                duration: parseInt(item.duration, 10) || 0,
+                year: item.year ? String(item.year) : "",
+                playCount: parseInt(item.playCount || 0, 10) || 0
+            };
+        })
+        .filter(Boolean);
+};
+
 export const searchMusic = async (req, res) => {
     try {
         const query = req.query.q;
@@ -62,67 +167,54 @@ export const searchMusic = async (req, res) => {
         // Check if user explicitly asked for a remix, cover, lofi, or slowed version
         const isExplicitRemixSearch = /remix|slowed|reverb|sped|lofi|cover|instrumental|karaoke/i.test(rawQuery);
 
-        // Fetch up to 45 results so we have enough candidate tracks to filter and rank
-        const saavnUrl = `https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&n=45&p=1&q=${encodeURIComponent(searchQ)}`;
-        
-        const response = await fetch(saavnUrl);
-        const data = await response.json();
-
-        if (!data.results || !Array.isArray(data.results)) {
-            return res.status(200).json({ success: true, songs: [] });
+        let rawSongs = null;
+        try {
+            const officialResults = await fetchSaavnOfficial(searchQ);
+            if (officialResults.length > 0) {
+                rawSongs = officialResults;
+            }
+        } catch (officialErr) {
+            console.warn("Primary JioSaavn search failed, trying mirror:", officialErr.message);
         }
 
+        if (!rawSongs) {
+            try {
+                rawSongs = await fetchSaavnMirror(searchQ);
+            } catch (mirrorErr) {
+                console.error("Fallback JioSaavn mirror search failed:", mirrorErr.message);
+            }
+        }
+
+        if (!rawSongs) {
+            return res.status(500).json({
+                success: false,
+                message: "Failed to fetch music from provider"
+            });
+        }
+
+        if (rawSongs.length === 0) {
+            return res.status(200).json({ success: true, count: 0, songs: [] });
+        }
+
+        const queryRegex = new RegExp(rawQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+
         // Parse and calculate Official Relevance Score
-        const candidates = data.results
-            .map((item) => {
-                const enc = item.more_info?.encrypted_media_url || item.encrypted_media_url;
-                const streamUrl = decryptMediaUrl(enc);
-                if (!streamUrl) return null;
+        const candidates = rawSongs.map((item) => {
+            const isRemixOrCover = UNOFFICIAL_PATTERNS.test(item.title) || UNOFFICIAL_PATTERNS.test(item.artist);
+            let score = item.playCount;
 
-                const title = cleanText(item.title || item.song || "Unknown Track");
+            if (queryRegex.test(item.title)) score += 500000;
+            if (queryRegex.test(item.artist)) score += 300000;
 
-                // Extract primary artist
-                let artist = "";
-                if (item.more_info?.artistMap?.primary_artists?.length > 0) {
-                    artist = item.more_info.artistMap.primary_artists.map((a) => a.name).join(", ");
-                } else if (item.primary_artists) {
-                    artist = cleanText(item.primary_artists);
-                } else if (item.more_info?.music) {
-                    artist = cleanText(item.more_info.music);
-                } else {
-                    artist = "Unknown Artist";
-                }
+            if (isRemixOrCover && !isExplicitRemixSearch) {
+                score = score * 0.0001;
+            }
 
-                const playCount = parseInt(item.play_count || item.more_info?.play_count || 0, 10);
-                const isRemixOrCover = UNOFFICIAL_PATTERNS.test(title) || UNOFFICIAL_PATTERNS.test(artist);
-
-                // Calculate ranking score
-                let score = playCount;
-
-                // Match boosts
-                const queryRegex = new RegExp(rawQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-                if (queryRegex.test(title)) score += 500000;
-                if (queryRegex.test(artist)) score += 300000;
-
-                // Heavy penalty for normal people remixes / slowed / sped up / unofficial uploads
-                if (isRemixOrCover && !isExplicitRemixSearch) {
-                    score = score * 0.0001; // Push to bottom
-                }
-
-                return {
-                    id: item.id,
-                    title,
-                    artist,
-                    album: cleanText(item.more_info?.album || item.album || ""),
-                    image: formatImageUrl(item.image),
-                    streamUrl,
-                    duration: parseInt(item.more_info?.duration || item.duration, 10) || 0,
-                    year: item.year || item.more_info?.release_date?.substring(0, 4) || "",
-                    playCount,
-                    score
-                };
-            })
-            .filter(Boolean);
+            return {
+                ...item,
+                score
+            };
+        });
 
         // Sort by Official Relevance Score (Highest Quality / Most Official First)
         candidates.sort((a, b) => b.score - a.score);

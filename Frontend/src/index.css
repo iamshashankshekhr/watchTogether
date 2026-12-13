@@ -291,6 +291,7 @@ h1, h2, h3, h4 {
 
 /* Liquid Glass Circular Control */
 .am-circle-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-full);
@@ -320,6 +321,25 @@ h1, h2, h3, h4 {
   color: #6ee79c;
   border-color: rgba(48, 209, 88, 0.55);
   background: rgba(48, 209, 88, 0.2);
+}
+
+.am-header-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--am-gradient);
+  color: #ffffff;
+  font-size: 0.58rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(250, 35, 59, 0.75), 0 0 0 1.5px rgba(18, 18, 22, 0.95);
+  pointer-events: none;
 }
 
 .am-section-header {

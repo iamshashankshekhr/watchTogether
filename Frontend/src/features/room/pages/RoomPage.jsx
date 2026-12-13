@@ -57,9 +57,9 @@ export const RoomPage = () => {
     const [mobileTab, setMobileTab] = useState("queue");
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
-    // Desktop Show/Hide Chat Panel & Unread Indicator
+    // Desktop Show/Hide Chat Panel & Unread Counter
     const [showChat, setShowChat] = useState(true);
-    const [hasUnreadChat, setHasUnreadChat] = useState(false);
+    const [unreadChatCount, setUnreadChatCount] = useState(0);
     const [savedOverride, setSavedOverride] = useState(null);
     const [isTogglingSave, setIsTogglingSave] = useState(false);
     const [copiedInvite, setCopiedInvite] = useState(false);
@@ -128,24 +128,25 @@ export const RoomPage = () => {
             ? mobileTabRef.current === "chat"
             : showChatRef.current;
         if (!isChatVisible) {
-            setHasUnreadChat(true);
+            setUnreadChatCount((prev) => prev + 1);
         }
     }, []);
 
     const openMobileChat = useCallback(() => {
         setMobileTab("chat");
-        setHasUnreadChat(false);
+        setUnreadChatCount(0);
     }, []);
 
     const toggleDesktopChat = useCallback(() => {
         setShowChat((prev) => {
             const next = !prev;
-            if (next) setHasUnreadChat(false);
+            if (next) setUnreadChatCount(0);
             return next;
         });
     }, []);
 
-    const showUnreadDot = hasUnreadChat && (isMobile ? mobileTab !== "chat" : !showChat);
+    const visibleUnreadCount = (isMobile ? mobileTab !== "chat" : !showChat) ? unreadChatCount : 0;
+    const formattedUnread = visibleUnreadCount > 99 ? "99+" : visibleUnreadCount;
     const isSavedByMe =
         savedOverride !== null
             ? savedOverride
@@ -779,13 +780,13 @@ export const RoomPage = () => {
                             onClick={toggleDesktopChat}
                             className="am-circle-btn"
                             title={showChat ? "Hide Chat" : "Open Chat"}
-                            aria-label={showUnreadDot ? "Open Chat (unread messages)" : (showChat ? "Hide Chat" : "Open Chat")}
+                            aria-label={visibleUnreadCount > 0 ? `Open Chat (${visibleUnreadCount} unread messages)` : (showChat ? "Hide Chat" : "Open Chat")}
                             style={showChat ? { background: "rgba(255, 255, 255, 0.16)", borderColor: "rgba(255, 255, 255, 0.3)" } : undefined}
                         >
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                             </svg>
-                            {showUnreadDot && <span className="am-header-dot" aria-hidden="true" />}
+                            {visibleUnreadCount > 0 && <span className="am-header-badge" aria-hidden="true">{formattedUnread}</span>}
                         </button>
                     )}
 
@@ -955,7 +956,7 @@ export const RoomPage = () => {
                                 permission={permission}
                                 onPermissionChange={handlePermissionChange}
                                 showChat={mobileTab === "chat"}
-                                hasUnreadChat={showUnreadDot}
+                                unreadChatCount={visibleUnreadCount}
                                 onToggleChat={() => {
                                     if (mobileTab === "chat") {
                                         setMobileTab("queue");
@@ -1015,13 +1016,13 @@ export const RoomPage = () => {
                                 type="button"
                                 onClick={openMobileChat}
                                 className={`am-tab-item ${mobileTab === "chat" ? "active" : ""}`}
-                                aria-label={showUnreadDot ? "Chat (unread messages)" : "Chat"}
+                                aria-label={visibleUnreadCount > 0 ? `Chat (${visibleUnreadCount} unread messages)` : "Chat"}
                             >
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                                 </svg>
                                 <span>Chat</span>
-                                {showUnreadDot && <span className="am-tab-dot" aria-hidden="true" />}
+                                {visibleUnreadCount > 0 && <span className="am-tab-badge" aria-hidden="true">{formattedUnread}</span>}
                             </button>
 
                             <button
@@ -1053,7 +1054,7 @@ export const RoomPage = () => {
                             permission={permission}
                             onPermissionChange={handlePermissionChange}
                             showChat={showChat}
-                            hasUnreadChat={showUnreadDot}
+                            unreadChatCount={visibleUnreadCount}
                             onToggleChat={toggleDesktopChat}
                         />
 

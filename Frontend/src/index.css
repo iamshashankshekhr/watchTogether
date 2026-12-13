@@ -291,6 +291,7 @@ h1, h2, h3, h4 {
 
 /* Liquid Glass Circular Control */
 .am-circle-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: var(--radius-full);
@@ -320,6 +321,18 @@ h1, h2, h3, h4 {
   color: #6ee79c;
   border-color: rgba(48, 209, 88, 0.55);
   background: rgba(48, 209, 88, 0.2);
+}
+
+.am-header-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--am-red);
+  box-shadow: 0 0 8px rgba(250, 35, 59, 0.9), 0 0 0 1.5px rgba(18, 18, 22, 0.95);
+  pointer-events: none;
 }
 
 .am-section-header {
@@ -524,6 +537,18 @@ h1, h2, h3, h4 {
   align-items: center;
   justify-content: center;
   box-shadow: 0 2px 6px rgba(250, 35, 59, 0.5);
+}
+
+.am-tab-dot {
+  position: absolute;
+  top: 7px;
+  right: calc(50% - 14px);
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--am-red);
+  box-shadow: 0 0 8px rgba(250, 35, 59, 0.85), 0 0 0 2px rgba(28, 28, 30, 0.9);
+  pointer-events: none;
 }
 
 /* Room Shell & Floating Translucent Top Navbar */

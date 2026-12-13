@@ -10,6 +10,7 @@ const RoomSidebar = ({
     onPermissionChange,
     showChat = true,
     onToggleChat,
+    hasUnreadChat = false,
     isMobile = false
 }) => {
     const [copiedCode, setCopiedCode] = useState(false);
@@ -110,7 +111,19 @@ const RoomSidebar = ({
                     }}
                 >
                     <span>Chat Panel</span>
-                    <span style={{ color: showChat ? "var(--am-red)" : "#8e8e93", fontSize: "0.74rem", fontWeight: 700 }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "7px", color: showChat ? "var(--am-red)" : "#8e8e93", fontSize: "0.74rem", fontWeight: 700 }}>
+                        {hasUnreadChat && (
+                            <span
+                                aria-label="Unread messages"
+                                style={{
+                                    width: "8px",
+                                    height: "8px",
+                                    borderRadius: "50%",
+                                    background: "var(--am-red)",
+                                    boxShadow: "0 0 8px rgba(250, 35, 59, 0.85)"
+                                }}
+                            />
+                        )}
                         {showChat ? "Hide" : "Show"}
                     </span>
                 </button>

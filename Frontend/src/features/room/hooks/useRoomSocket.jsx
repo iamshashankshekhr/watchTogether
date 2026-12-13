@@ -16,7 +16,8 @@ export const useRoomSocket = ({
     onPermissionChanged,
     onUserJoined,
     onUserLeft,
-    onRoomClosed
+    onRoomClosed,
+    onChatMessage
 }) => {
     const socketRef = useRef(null);
     const [isConnected, setIsConnected] = useState(false);
@@ -35,7 +36,8 @@ export const useRoomSocket = ({
         onPermissionChanged,
         onUserJoined,
         onUserLeft,
-        onRoomClosed
+        onRoomClosed,
+        onChatMessage
     });
 
     useEffect(() => {
@@ -51,7 +53,8 @@ export const useRoomSocket = ({
             onPermissionChanged,
             onUserJoined,
             onUserLeft,
-            onRoomClosed
+            onRoomClosed,
+            onChatMessage
         };
     });
 
@@ -111,6 +114,7 @@ export const useRoomSocket = ({
         // Live Chat Message
         socket.on("chat:message", (msg) => {
             setMessages((prev) => [...prev, msg]);
+            handlersRef.current.onChatMessage?.(msg);
         });
 
         // Music Synchronization Listeners

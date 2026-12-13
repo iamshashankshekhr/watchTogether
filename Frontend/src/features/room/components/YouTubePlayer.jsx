@@ -137,6 +137,10 @@ const YouTubePlayer = ({
                                 propsRef.current.onPlayerPlay?.(event.target.getCurrentTime?.() || 0);
                             }
                         } else if (state === YT.PlayerState.PAUSED) {
+                            // Ignore automatic OS/browser pauses triggered when app/tab is minimized
+                            if (document.hidden || document.visibilityState === "hidden") {
+                                return;
+                            }
                             if (Date.now() > suppressRemoteEchoUntilRef.current) {
                                 propsRef.current.onPlayerPause?.(event.target.getCurrentTime?.() || 0);
                             }
@@ -228,11 +232,30 @@ const YouTubePlayer = ({
         return () => clearInterval(timer);
     }, [playerReady, isPlaying]);
 
+    // Auto-resume YouTube player if OS paused it while minimized and user returns to app
+    useEffect(() => {
+        if (!playerReady) return;
+        const handleVisibilityChange = () => {
+            if (document.visibilityState !== "visible" || !playerRef.current || !window.YT) return;
+            if (propsRef.current.isPlaying) {
+                const state = playerRef.current.getPlayerState?.();
+                if (state !== window.YT.PlayerState.PLAYING && state !== window.YT.PlayerState.BUFFERING) {
+                    suppressRemoteEchoUntilRef.current = Date.now() + 900;
+                    playerRef.current.playVideo?.();
+                }
+            }
+        };
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    }, [playerReady]);
+
     return (
         <div
             style={{
-                background: "#0c0d12",
-                borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+                background: "rgba(18, 18, 22, 0.72)",
+                backdropFilter: "blur(24px)",
+                WebkitBackdropFilter: "blur(24px)",
+                borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
                 padding: "10px 16px",
                 display: "flex",
                 flexDirection: "column",

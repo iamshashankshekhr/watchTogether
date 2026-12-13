@@ -3,6 +3,8 @@ import mongoose, { Schema } from "mongoose";
 const trackSchema = new mongoose.Schema(
     {
         id: { type: Schema.Types.Mixed, required: true },
+        source: { type: String, default: "jiosaavn" },
+        videoId: { type: String, default: "" },
         title: { type: String, default: "" },
         artist: { type: String, default: "" },
         album: { type: String, default: "" },

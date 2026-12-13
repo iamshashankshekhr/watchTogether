@@ -67,6 +67,9 @@ const InstallAppButton = ({ variant = "floating" }) => {
     const isRoomRoute = location.pathname.startsWith("/room/");
     if (variant === "floating" && isRoomRoute) return null;
 
+    // On mobile HomePage, the floating bottom tab dock includes the "tab" variant so hide floating FAB on <=900px
+    const isHomeRoute = location.pathname === "/";
+
     const handleClick = async () => {
         if (canInstall) {
             const accepted = await promptInstall();
@@ -86,17 +89,25 @@ const InstallAppButton = ({ variant = "floating" }) => {
             <button
                 type="button"
                 onClick={handleClick}
-                className={variant === "header" ? "install-header-btn" : "install-fab"}
+                className={
+                    variant === "header"
+                        ? "install-header-btn"
+                        : variant === "tab"
+                            ? "am-tab-item"
+                            : isHomeRoute
+                                ? "install-fab am-desktop-only"
+                                : "install-fab"
+                }
                 title="Download WatchTogether App"
                 aria-label="Download WatchTogether App"
             >
                 <svg
-                    width={variant === "header" ? "14" : "18"}
-                    height={variant === "header" ? "14" : "18"}
+                    width={variant === "header" ? "15" : variant === "tab" ? "20" : "18"}
+                    height={variant === "header" ? "15" : variant === "tab" ? "20" : "18"}
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2.3"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
@@ -106,7 +117,7 @@ const InstallAppButton = ({ variant = "floating" }) => {
                     <line x1="12" y1="15" x2="12" y2="3" />
                 </svg>
                 <span className={variant === "header" ? "install-header-label" : undefined}>
-                    {variant === "header" ? "App" : "Download App"}
+                    {variant === "header" ? "App" : variant === "tab" ? "Get App" : "Download App"}
                 </span>
             </button>
 

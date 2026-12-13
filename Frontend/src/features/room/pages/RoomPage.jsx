@@ -12,6 +12,9 @@ import SongQueue from "../components/SongQueue";
 import ChatBox from "../components/ChatBox";
 import PlayerBar from "../components/PlayerBar";
 import InstallAppButton from "../../../components/InstallAppButton";
+import YouTubePlayer from "../components/YouTubePlayer";
+
+const isYouTubeTrack = (track) => Boolean(track && (track.source === "youtube" || track.videoId));
 
 export const RoomPage = () => {
     const { roomCode } = useParams();
@@ -27,6 +30,9 @@ export const RoomPage = () => {
     const currentTrackIndexRef = useRef(0);
     const permissionRef = useRef("admins");
     const tracksRef = useRef([]);
+    const ytTimeRef = useRef(0);
+    const ytSeekSeqRef = useRef(0);
+    const [ytSeekRequest, setYtSeekRequest] = useState(null);
     const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
     // Room Details
@@ -45,7 +51,7 @@ export const RoomPage = () => {
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [volume, setVolume] = useState(0.8);
-    // Mobile View Tab ("queue" | "chat" | "info")
+    // Mobile View Tab ("queue" | "search" | "chat" | "info")
     const [mobileTab, setMobileTab] = useState("queue");
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
@@ -53,6 +59,7 @@ export const RoomPage = () => {
     const [showChat, setShowChat] = useState(true);
     const [savedOverride, setSavedOverride] = useState(null);
     const [isTogglingSave, setIsTogglingSave] = useState(false);
+    const [copiedInvite, setCopiedInvite] = useState(false);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth <= 900);
@@ -144,6 +151,22 @@ export const RoomPage = () => {
         const audio = audioRef.current;
         isPlayingRef.current = shouldPlay;
         setIsPlaying(shouldPlay);
+
+        if (isYouTubeTrack(track)) {
+            if (audio) {
+                audio.pause();
+                audio.removeAttribute("src");
+                audio.load();
+                loadedSrcRef.current = "";
+            }
+            if (typeof targetTime === "number") {
+                ytTimeRef.current = targetTime;
+                setCurrentTime(targetTime);
+                ytSeekSeqRef.current += 1;
+                setYtSeekRequest({ time: targetTime, seq: ytSeekSeqRef.current });
+            }
+            return;
+        }
 
         if (!audio) return;
 
@@ -256,9 +279,16 @@ export const RoomPage = () => {
     }, []);
 
     const handleSyncSeek = useCallback(({ currentTime: syncTime }) => {
-        if (audioRef.current && typeof syncTime === "number") {
+        if (typeof syncTime !== "number") return;
+        setCurrentTime(syncTime);
+        if (isYouTubeTrack(currentTrackRef.current)) {
+            ytTimeRef.current = syncTime;
+            ytSeekSeqRef.current += 1;
+            setYtSeekRequest({ time: syncTime, seq: ytSeekSeqRef.current });
+            return;
+        }
+        if (audioRef.current) {
             audioRef.current.currentTime = syncTime;
-            setCurrentTime(syncTime);
         }
     }, []);
 
@@ -338,13 +368,16 @@ export const RoomPage = () => {
         onInitialSync: handleInitialSync,
         onRequestStateSync: (targetSocketId) => {
             if (!emitRespondRef.current || tracksRef.current.length === 0) return;
-            const currentAudioTime = audioRef.current?.currentTime ?? 0;
+            const activeTrack = currentTrackRef.current || tracksRef.current[currentTrackIndexRef.current] || null;
+            const currentPos = isYouTubeTrack(activeTrack)
+                ? (ytTimeRef.current || 0)
+                : (audioRef.current?.currentTime ?? 0);
             emitRespondRef.current(targetSocketId, {
                 tracks: tracksRef.current,
                 currentTrackIndex: currentTrackIndexRef.current,
-                currentTrack: currentTrackRef.current || tracksRef.current[currentTrackIndexRef.current] || null,
+                currentTrack: activeTrack,
                 isPlaying: isPlayingRef.current,
-                currentTime: currentAudioTime,
+                currentTime: currentPos,
                 permission: permissionRef.current
             });
         },
@@ -412,32 +445,46 @@ export const RoomPage = () => {
         return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
     }, [tryPlayAudio]);
 
-    // Audio Handlers (with broadcast sync & host permission checks)
+    // Audio / YouTube Handlers (with broadcast sync & host permission checks)
     const togglePlay = () => {
-        if (!audioRef.current || tracks.length === 0) return;
+        if (tracks.length === 0) return;
         if (!canControl) {
             alert("Playback controls are restricted to Host Only.");
             return;
         }
+        const activeIsYt = isYouTubeTrack(currentTrack);
+        const currentPos = activeIsYt ? (ytTimeRef.current || 0) : (audioRef.current?.currentTime || 0);
+
         if (isPlaying) {
             isPlayingRef.current = false;
-            audioRef.current.pause();
+            if (!activeIsYt && audioRef.current) {
+                audioRef.current.pause();
+            }
             setIsPlaying(false);
-            emitPause(audioRef.current.currentTime || 0);
+            emitPause(currentPos);
         } else {
             isPlayingRef.current = true;
             setIsPlaying(true);
-            tryPlayAudio();
-            emitPlay(currentTrack, audioRef.current.currentTime || 0);
+            if (!activeIsYt) {
+                tryPlayAudio();
+            }
+            emitPlay(currentTrack, currentPos);
         }
     };
 
     const handleSeek = (e) => {
         if (!canControl) return;
         const newTime = parseFloat(e.target.value);
+        setCurrentTime(newTime);
+        if (isYouTubeTrack(currentTrack)) {
+            ytTimeRef.current = newTime;
+            ytSeekSeqRef.current += 1;
+            setYtSeekRequest({ time: newTime, seq: ytSeekSeqRef.current });
+            emitSeek(newTime);
+            return;
+        }
         if (audioRef.current) {
             audioRef.current.currentTime = newTime;
-            setCurrentTime(newTime);
             emitSeek(newTime);
         }
     };
@@ -534,30 +581,44 @@ export const RoomPage = () => {
 
     // Media Session handlers for background playback & lock-screen / headset controls
     const handleMediaPlay = useCallback(() => {
-        if (!audioRef.current || !currentTrackRef.current) return;
+        if (!currentTrackRef.current) return;
+        const activeIsYt = isYouTubeTrack(currentTrackRef.current);
+        const pos = activeIsYt ? (ytTimeRef.current || 0) : (audioRef.current?.currentTime || 0);
         isPlayingRef.current = true;
         setIsPlaying(true);
-        tryPlayAudio();
+        if (!activeIsYt) tryPlayAudio();
         if (canControl) {
-            emitPlay(currentTrackRef.current, audioRef.current.currentTime || 0);
+            emitPlay(currentTrackRef.current, pos);
         }
     }, [canControl, emitPlay, tryPlayAudio]);
 
     const handleMediaPause = useCallback(() => {
-        if (!audioRef.current) return;
+        const activeIsYt = isYouTubeTrack(currentTrackRef.current);
+        const pos = activeIsYt ? (ytTimeRef.current || 0) : (audioRef.current?.currentTime || 0);
         isPlayingRef.current = false;
-        audioRef.current.pause();
+        if (!activeIsYt && audioRef.current) {
+            audioRef.current.pause();
+        }
         setIsPlaying(false);
         if (canControl) {
-            emitPause(audioRef.current.currentTime || 0);
+            emitPause(pos);
         }
     }, [canControl, emitPause]);
 
     const handleMediaSeekTo = useCallback((seekTime) => {
-        if (!canControl || !audioRef.current || typeof seekTime !== "number") return;
-        audioRef.current.currentTime = seekTime;
+        if (!canControl || typeof seekTime !== "number") return;
         setCurrentTime(seekTime);
-        emitSeek(seekTime);
+        if (isYouTubeTrack(currentTrackRef.current)) {
+            ytTimeRef.current = seekTime;
+            ytSeekSeqRef.current += 1;
+            setYtSeekRequest({ time: seekTime, seq: ytSeekSeqRef.current });
+            emitSeek(seekTime);
+            return;
+        }
+        if (audioRef.current) {
+            audioRef.current.currentTime = seekTime;
+            emitSeek(seekTime);
+        }
     }, [canControl, emitSeek]);
 
     useMediaSession({
@@ -574,8 +635,9 @@ export const RoomPage = () => {
         onSeekTo: handleMediaSeekTo,
     });
 
-    // Fallback safety sync if currentTrack changes via state without direct syncAudioTrack call
+    // Fallback safety sync if HTML5 audio currentTrack changes via state without direct syncAudioTrack call
     useEffect(() => {
+        if (isYouTubeTrack(currentTrack)) return;
         const nextSrc = currentTrack?.src || "";
         if (loadedSrcRef.current !== nextSrc) {
             syncAudioTrack(currentTrack, pendingSeekTimeRef.current ?? 0, isPlayingRef.current);
@@ -591,7 +653,7 @@ export const RoomPage = () => {
     }
 
     return (
-        <div style={{ height: "100dvh", width: "100vw", display: "flex", flexDirection: "column", background: "#0a0b0e", color: "#f3f4f6", overflow: "hidden", fontFamily: "var(--font-main)" }}>
+        <div className="room-shell">
             
             {/* Persistent HTML5 Audio element (src managed imperatively for seamless background track switches) */}
             <audio 
@@ -623,136 +685,284 @@ export const RoomPage = () => {
                 }}
             />
 
-            {/* Top Header Bar */}
+            {/* Top Header Bar (Apple Music Playlist Navbar) */}
             <header className="room-top-header">
                 <div className="room-header-left">
-                    <div className="room-header-brand">
-                        <img src="/favicon.svg" alt="WatchTogether" style={{ width: "20px", height: "20px", flexShrink: 0 }} />
-                        <span className="room-header-brand-text" style={{ fontWeight: 700, color: "var(--neon-cyan)", fontSize: "0.95rem" }}>
-                            WatchTogether
+                    <button
+                        type="button"
+                        onClick={() => { leaveRoom(roomCode); navigate("/"); }}
+                        className="am-circle-btn"
+                        title="Leave Room"
+                        aria-label="Leave Room"
+                    >
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                    </button>
+
+                    <div className="room-header-pill">
+                        <span className="room-header-title" title={room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}>
+                            {room?.name || `#${roomCode}`}
                         </span>
-                    </div>
-                    <span className="room-header-divider room-header-brand-divider">|</span>
-                    <span className="room-header-title" title={room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}>
-                        {room?.name ? `${room.name} (#${roomCode})` : `#${roomCode}`}
-                    </span>
-                    <span className="room-header-online">
-                        <span className="room-online-dot" aria-hidden="true"></span>
-                        <span>{members.length || 1}</span>
-                        <span className="room-online-label"> online</span>
-                    </span>
-                    <span className="room-header-divider">|</span>
-                    
-                    {/* Real-time Ping Display */}
-                    <div className="room-header-ping" style={{ display: "flex", alignItems: "center", gap: "6px", color: "#10b981", fontSize: "0.75rem" }}>
-                        <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
-                        <span>{ping !== null ? `${ping}ms` : "..."}</span>
+                        <span className="room-header-online">
+                            <span className="room-online-dot" aria-hidden="true"></span>
+                            <span>{members.length || 1}</span>
+                            <span className="room-online-label"> online</span>
+                        </span>
+                        <span className="room-header-ping" style={{ color: "#6ee79c", fontSize: "0.7rem", fontWeight: 700 }}>
+                            {ping !== null ? `${ping}ms` : "..."}
+                        </span>
                     </div>
                 </div>
 
                 <div className="room-header-actions">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            navigator.clipboard.writeText(`${window.location.origin}/room/${roomCode}`);
+                            setCopiedInvite(true);
+                            setTimeout(() => setCopiedInvite(false), 1800);
+                        }}
+                        className={`am-circle-btn ${copiedInvite ? "active" : ""}`}
+                        title={copiedInvite ? "Invite Link Copied" : "Share Invite Link"}
+                        aria-label="Share Invite Link"
+                    >
+                        {copiedInvite ? (
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                        ) : (
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                                <polyline points="16 6 12 2 8 6" />
+                                <line x1="12" y1="2" x2="12" y2="15" />
+                            </svg>
+                        )}
+                    </button>
+
                     {canSaveThisRoom && (
                         <button
                             type="button"
                             onClick={handleToggleSaveRoom}
                             disabled={isTogglingSave}
-                            className={`room-save-btn ${isSavedByMe ? "saved" : ""}`}
-                            title={isSavedByMe ? "Remove from your saved rooms" : "Save this room to your dashboard"}
+                            className={`am-circle-btn ${isSavedByMe ? "active" : ""}`}
+                            title={isSavedByMe ? "Saved in your Library (click to remove)" : "Save room to your Library"}
+                            aria-label={isSavedByMe ? "Saved Room" : "Save Room"}
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill={isSavedByMe ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill={isSavedByMe ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                                 <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
                             </svg>
-                            <span className="room-save-full">{isTogglingSave ? "..." : isSavedByMe ? "Saved" : "Save Room"}</span>
-                            <span className="room-save-short">{isTogglingSave ? "..." : isSavedByMe ? "Saved" : "Save"}</span>
                         </button>
                     )}
+
                     <InstallAppButton variant="header" />
-                    <button 
-                        type="button"
-                        onClick={() => { leaveRoom(roomCode); navigate("/"); }} 
-                        className="btn btn-secondary room-header-leave-btn" 
-                    >
-                        <span className="room-leave-full">Leave Room</span>
-                        <span className="room-leave-short">Leave</span>
-                    </button>
                 </div>
             </header>
 
-            {/* Browser Autoplay Notification Banner */}
+            {/* Browser Autoplay Notification Pill */}
             {autoplayBlocked && (
                 <div 
                     onClick={() => {
-                        if (audioRef.current) {
-                            audioRef.current.play().then(() => {
-                                setAutoplayBlocked(false);
-                            }).catch(console.error);
+                        setAutoplayBlocked(false);
+                        if (!isYouTubeTrack(currentTrack)) {
+                            tryPlayAudio();
                         }
                     }}
                     style={{
-                        background: "rgba(0, 240, 255, 0.12)",
-                        borderBottom: "1px solid var(--neon-cyan)",
+                        position: "absolute",
+                        top: "calc(60px + env(safe-area-inset-top))",
+                        left: "50%",
+                        transform: "translateX(-50%)",
+                        zIndex: 35,
+                        width: "min(92vw, 380px)",
+                        background: "rgba(250, 35, 59, 0.24)",
+                        border: "1px solid rgba(255, 255, 255, 0.25)",
+                        backdropFilter: "blur(24px)",
+                        WebkitBackdropFilter: "blur(24px)",
+                        borderRadius: "999px",
                         padding: "8px 16px",
                         textAlign: "center",
-                        fontSize: "0.85rem",
-                        color: "var(--neon-cyan)",
+                        fontSize: "0.8rem",
+                        color: "#ffffff",
                         cursor: "pointer",
                         userSelect: "none",
-                        fontWeight: 600
+                        fontWeight: 600,
+                        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)"
                     }}
                 >
-                    Audio is synchronized with the room. Click here to enable audio playback.
+                    {isYouTubeTrack(currentTrack)
+                        ? "Tap the YouTube player to enable playback."
+                        : "Tap here to start synced audio playback."}
                 </div>
             )}
 
-            {/* Mobile Tab Switcher (Visible on <= 900px) */}
-            {isMobile && (
-                <div className="mobile-room-tabs">
-                    <button 
-                        type="button"
-                        onClick={() => setMobileTab("queue")} 
-                        className={`mobile-room-tab-btn ${mobileTab === "queue" ? "active" : ""}`}
-                    >
-                        Songs ({tracks.length})
-                    </button>
-                    <button 
-                        type="button"
-                        onClick={() => setMobileTab("chat")} 
-                        className={`mobile-room-tab-btn ${mobileTab === "chat" ? "active" : ""}`}
-                    >
-                        Chat {messages.length > 0 && `(${messages.length})`}
-                    </button>
-                    <button 
-                        type="button"
-                        onClick={() => setMobileTab("info")} 
-                        className={`mobile-room-tab-btn ${mobileTab === "info" ? "active" : ""}`}
-                    >
-                        Room Info
-                    </button>
-                </div>
-            )}
-
-            {/* Main Area: Full width active tab on Mobile / 3-Column on Desktop */}
+            {/* Main Area: Mobile Tab Views / Desktop 3-Column Layout */}
             {isMobile ? (
                 <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-                    {mobileTab === "queue" && (
-                        <SongQueue 
-                            tracks={tracks}
-                            currentTrackIndex={currentTrackIndex}
+                    {isYouTubeTrack(currentTrack) && (
+                        <div style={{ paddingTop: "calc(56px + env(safe-area-inset-top))" }}>
+                            <YouTubePlayer
+                                videoId={currentTrack.videoId}
+                                title={currentTrack.title}
+                                isPlaying={isPlaying}
+                                seekRequest={ytSeekRequest}
+                                volume={volume}
+                                canControl={canControl}
+                                onTimeUpdate={(sec) => {
+                                    ytTimeRef.current = sec;
+                                    setCurrentTime(sec);
+                                }}
+                                onDurationChange={(dur) => setDuration(dur)}
+                                onEnded={handleNext}
+                                onPlayerPlay={(pos) => {
+                                    if (!canControl) return;
+                                    isPlayingRef.current = true;
+                                    setIsPlaying(true);
+                                    emitPlay(currentTrack, pos);
+                                }}
+                                onPlayerPause={(pos) => {
+                                    if (!canControl) return;
+                                    isPlayingRef.current = false;
+                                    setIsPlaying(false);
+                                    emitPause(pos);
+                                }}
+                                onAutoplayBlocked={() => setAutoplayBlocked(true)}
+                            />
+                        </div>
+                    )}
+                    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                        {mobileTab === "queue" && (
+                            <SongQueue
+                                mode="queue"
+                                roomName={room?.name}
+                                roomCode={roomCode}
+                                membersCount={members.length || 1}
+                                tracks={tracks}
+                                currentTrack={currentTrack}
+                                currentTrackIndex={currentTrackIndex}
+                                isPlaying={isPlaying}
+                                canControl={canControl}
+                                onTogglePlay={togglePlay}
+                                onSelectTrack={handleSelectTrack}
+                                onAddTrack={handleAddTrack}
+                                onPlayNow={handlePlayNow}
+                                onRemoveTrack={canControl ? handleRemoveTrack : undefined}
+                            />
+                        )}
+                        {mobileTab === "search" && (
+                            <SongQueue
+                                mode="search"
+                                tracks={tracks}
+                                currentTrack={currentTrack}
+                                currentTrackIndex={currentTrackIndex}
+                                isPlaying={isPlaying}
+                                canControl={canControl}
+                                onSelectTrack={handleSelectTrack}
+                                onAddTrack={handleAddTrack}
+                                onPlayNow={handlePlayNow}
+                                onRemoveTrack={canControl ? handleRemoveTrack : undefined}
+                            />
+                        )}
+                        {mobileTab === "chat" && (
+                            <ChatBox 
+                                isMobile={true}
+                                messages={messages}
+                                onSendMessage={sendMessage}
+                                currentUser={user}
+                            />
+                        )}
+                        {mobileTab === "info" && (
+                            <RoomSidebar 
+                                isMobile={true}
+                                roomCode={roomCode}
+                                members={members}
+                                user={user}
+                                hostId={hostId}
+                                isHost={isHost}
+                                permission={permission}
+                                onPermissionChange={handlePermissionChange}
+                                showChat={mobileTab === "chat"}
+                                onToggleChat={() => setMobileTab(mobileTab === "chat" ? "queue" : "chat")}
+                            />
+                        )}
+                    </div>
+
+                    {/* Floating Apple Music Mini Player + Frosted Bottom Tab Pill */}
+                    <div className="am-floating-dock">
+                        <PlayerBar
+                            variant="mini"
+                            currentTrack={currentTrack}
                             isPlaying={isPlaying}
-                            onSelectTrack={handleSelectTrack}
-                            onAddTrack={handleAddTrack}
-                            onPlayNow={handlePlayNow}
-                            onRemoveTrack={canControl ? handleRemoveTrack : undefined}
+                            togglePlay={togglePlay}
+                            currentTime={currentTime}
+                            duration={duration}
+                            onSeek={handleSeek}
+                            volume={volume}
+                            onVolumeChange={handleVolume}
+                            onPrev={handlePrev}
+                            onNext={handleNext}
+                            canControl={canControl}
                         />
-                    )}
-                    {mobileTab === "chat" && (
-                        <ChatBox 
-                            messages={messages}
-                            onSendMessage={sendMessage}
-                            currentUser={user}
-                        />
-                    )}
-                    {mobileTab === "info" && (
+
+                        <nav className="am-bottom-tabs" aria-label="Room navigation">
+                            <button
+                                type="button"
+                                onClick={() => setMobileTab("queue")}
+                                className={`am-tab-item ${mobileTab === "queue" ? "active" : ""}`}
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M9 18V5l12-2v13" />
+                                    <circle cx="6" cy="18" r="3" />
+                                    <circle cx="18" cy="16" r="3" />
+                                </svg>
+                                <span>Queue</span>
+                                {tracks.length > 0 && <span className="am-tab-badge">{tracks.length}</span>}
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setMobileTab("search")}
+                                className={`am-tab-item ${mobileTab === "search" ? "active" : ""}`}
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                                    <circle cx="11" cy="11" r="8" />
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                </svg>
+                                <span>Search</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setMobileTab("chat")}
+                                className={`am-tab-item ${mobileTab === "chat" ? "active" : ""}`}
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                </svg>
+                                <span>Chat</span>
+                                {messages.length > 0 && <span className="am-tab-badge">{messages.length}</span>}
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => setMobileTab("info")}
+                                className={`am-tab-item ${mobileTab === "info" ? "active" : ""}`}
+                            >
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                    <circle cx="9" cy="7" r="4" />
+                                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                </svg>
+                                <span>Room</span>
+                            </button>
+                        </nav>
+                    </div>
+                </div>
+            ) : (
+                <>
+                    <div className="room-main-grid" style={{ gridTemplateColumns: showChat ? "270px 1fr 320px" : "270px 1fr" }}>
+                        {/* Column 1: Left Sidebar */}
                         <RoomSidebar 
                             roomCode={roomCode}
                             members={members}
@@ -761,63 +971,85 @@ export const RoomPage = () => {
                             isHost={isHost}
                             permission={permission}
                             onPermissionChange={handlePermissionChange}
-                            showChat={mobileTab === "chat"}
-                            onToggleChat={() => setMobileTab(mobileTab === "chat" ? "queue" : "chat")}
+                            showChat={showChat}
+                            onToggleChat={() => setShowChat((prev) => !prev)}
                         />
-                    )}
-                </div>
-            ) : (
-                <div className="room-main-grid" style={{ gridTemplateColumns: showChat ? "270px 1fr 320px" : "270px 1fr" }}>
-                    {/* Column 1: Left Sidebar */}
-                    <RoomSidebar 
-                        roomCode={roomCode}
-                        members={members}
-                        user={user}
-                        hostId={hostId}
-                        isHost={isHost}
-                        permission={permission}
-                        onPermissionChange={handlePermissionChange}
-                        showChat={showChat}
-                        onToggleChat={() => setShowChat((prev) => !prev)}
-                    />
 
-                    {/* Column 2: Center Songs & Queue */}
-                    <SongQueue 
-                        tracks={tracks}
-                        currentTrackIndex={currentTrackIndex}
+                        {/* Column 2: Center YouTube Player (when active) + Songs & Queue */}
+                        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
+                            {isYouTubeTrack(currentTrack) && (
+                                <YouTubePlayer
+                                    videoId={currentTrack.videoId}
+                                    title={currentTrack.title}
+                                    isPlaying={isPlaying}
+                                    seekRequest={ytSeekRequest}
+                                    volume={volume}
+                                    canControl={canControl}
+                                    onTimeUpdate={(sec) => {
+                                        ytTimeRef.current = sec;
+                                        setCurrentTime(sec);
+                                    }}
+                                    onDurationChange={(dur) => setDuration(dur)}
+                                    onEnded={handleNext}
+                                    onPlayerPlay={(pos) => {
+                                        if (!canControl) return;
+                                        isPlayingRef.current = true;
+                                        setIsPlaying(true);
+                                        emitPlay(currentTrack, pos);
+                                    }}
+                                    onPlayerPause={(pos) => {
+                                        if (!canControl) return;
+                                        isPlayingRef.current = false;
+                                        setIsPlaying(false);
+                                        emitPause(pos);
+                                    }}
+                                    onAutoplayBlocked={() => setAutoplayBlocked(true)}
+                                />
+                            )}
+                            <div style={{ flex: 1, overflow: "hidden" }}>
+                                <SongQueue 
+                                    mode="all"
+                                    tracks={tracks}
+                                    currentTrack={currentTrack}
+                                    currentTrackIndex={currentTrackIndex}
+                                    isPlaying={isPlaying}
+                                    canControl={canControl}
+                                    onSelectTrack={handleSelectTrack}
+                                    onAddTrack={handleAddTrack}
+                                    onPlayNow={handlePlayNow}
+                                    onRemoveTrack={canControl ? handleRemoveTrack : undefined}
+                                />
+                            </div>
+                        </div>
+
+                        {/* Column 3: Right Live Chat (Collapsible) */}
+                        {showChat && (
+                            <ChatBox 
+                                messages={messages}
+                                onSendMessage={sendMessage}
+                                currentUser={user}
+                                onClose={() => setShowChat(false)}
+                            />
+                        )}
+                    </div>
+
+                    {/* Desktop Persistent Bottom Player Bar */}
+                    <PlayerBar 
+                        variant="desktop"
+                        currentTrack={currentTrack}
                         isPlaying={isPlaying}
-                        onSelectTrack={handleSelectTrack}
-                        onAddTrack={handleAddTrack}
-                        onPlayNow={handlePlayNow}
-                        onRemoveTrack={canControl ? handleRemoveTrack : undefined}
+                        togglePlay={togglePlay}
+                        currentTime={currentTime}
+                        duration={duration}
+                        onSeek={handleSeek}
+                        volume={volume}
+                        onVolumeChange={handleVolume}
+                        onPrev={handlePrev}
+                        onNext={handleNext}
+                        canControl={canControl}
                     />
-
-                    {/* Column 3: Right Live Chat (Collapsible) */}
-                    {showChat && (
-                        <ChatBox 
-                            messages={messages}
-                            onSendMessage={sendMessage}
-                            currentUser={user}
-                            onClose={() => setShowChat(false)}
-                        />
-                    )}
-                </div>
+                </>
             )}
-
-            {/* Bottom Persistent Audio Player Bar */}
-            <PlayerBar 
-                currentTrack={currentTrack}
-                isPlaying={isPlaying}
-                togglePlay={togglePlay}
-                currentTime={currentTime}
-                duration={duration}
-                onSeek={handleSeek}
-                volume={volume}
-                onVolumeChange={handleVolume}
-                onPrev={handlePrev}
-                onNext={handleNext}
-                canControl={canControl}
-            />
 
         </div>
     );

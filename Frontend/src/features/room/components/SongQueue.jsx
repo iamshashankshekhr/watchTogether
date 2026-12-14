@@ -75,7 +75,7 @@ const SongQueue = ({
             } finally {
                 if (!cancelled) setIsSearching(false);
             }
-        }, 350);
+        }, 950);
 
         return () => {
             cancelled = true;

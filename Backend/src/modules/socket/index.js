@@ -14,9 +14,11 @@ import roomModel from "../room/room.model.js";
 
 let io;
 
-// Pending room cleanup timers for disconnected rooms (60s Grace Period)
+// Pending room cleanup & member disconnect grace timers
 const roomCleanupTimers = new Map();
-const hostOfflineTimers = new Map();
+const memberDisconnectTimers = new Map();
+
+const memberKey = (roomCode, userId) => `${roomCode}:${userId}`;
 
 export function cancelRoomCleanup(roomCode) {
   if (!roomCode) return;
@@ -26,18 +28,14 @@ export function cancelRoomCleanup(roomCode) {
     roomCleanupTimers.delete(code);
     console.log(`Cancelled room cleanup for Room ${code} (user reconnected).`);
   }
-  if (hostOfflineTimers.has(code)) {
-    clearTimeout(hostOfflineTimers.get(code));
-    hostOfflineTimers.delete(code);
-  }
 }
 
-function cancelHostOfflineCleanup(roomCode) {
-  if (!roomCode) return;
-  const code = roomCode.toString().trim().toUpperCase();
-  if (hostOfflineTimers.has(code)) {
-    clearTimeout(hostOfflineTimers.get(code));
-    hostOfflineTimers.delete(code);
+function cancelMemberDisconnect(roomCode, userId) {
+  if (!roomCode || !userId) return;
+  const key = memberKey(roomCode.toString().trim().toUpperCase(), userId.toString());
+  if (memberDisconnectTimers.has(key)) {
+    clearTimeout(memberDisconnectTimers.get(key));
+    memberDisconnectTimers.delete(key);
   }
 }
 
@@ -69,12 +67,12 @@ function scheduleRoomCleanup(roomCode) {
       if (!roomSockets || roomSockets.size === 0) {
         const room = await roomModel.findOne({ roomCode: code });
         if (room?.isSaved) {
-          console.log(`Grace period expired for Saved Room ${code}. Marking offline (keeping saved in host account).`);
+          console.log(`Grace period expired for Saved Room ${code}. Marking offline (keeping saved).`);
           await roomModel.findByIdAndUpdate(room._id, {
             $set: { isActive: false, member: [] }
           });
         } else {
-          console.log(`Grace period expired for Room ${code}. No active members for 60s. Deleting room.`);
+          console.log(`Grace period expired for Room ${code}. No active members for 3m. Deleting room.`);
           await roomModel.findOneAndDelete({ roomCode: code });
         }
         cleanupRoomMusicState(code);
@@ -84,42 +82,41 @@ function scheduleRoomCleanup(roomCode) {
     } finally {
       roomCleanupTimers.delete(code);
     }
-  }, 60000); // 60s grace period for page refresh, reconnects & network drops
+  }, 180000); // 3m grace period for background playback, page refresh & network drops
 
   roomCleanupTimers.set(code, timer);
 }
 
-function scheduleHostOfflineCleanup(roomCode, hostId) {
-  if (!roomCode || !hostId) return;
+function scheduleMemberDisconnect(roomCode, userId, socketId) {
+  if (!roomCode || !userId) return;
   const code = roomCode.toString().trim().toUpperCase();
+  const key = memberKey(code, userId.toString());
 
-  cancelHostOfflineCleanup(code);
+  cancelMemberDisconnect(code, userId);
 
+  // Give mobile browsers/backgrounded apps 25s to reconnect before removing member from the room
   const timer = setTimeout(async () => {
     try {
       if (!io) return;
-      if (isUserConnectedToRoom(code, hostId)) return;
+      if (isUserConnectedToRoom(code, userId)) return;
 
-      const room = await roomModel.findOne({ roomCode: code });
-      if (!room || !room.isSaved) return;
+      await roomModel.findOneAndUpdate(
+        { roomCode: code },
+        { $pull: { member: userId } }
+      );
 
-      console.log(`Host disconnected from Saved Room ${code} for 60s. Marking room offline.`);
-      await roomModel.findByIdAndUpdate(room._id, {
-        $set: { isActive: false, member: [] }
+      io.to(code).emit("room:user_left", {
+        userId,
+        socketId
       });
-
-      io.to(code).emit("room:closed", {
-        message: "Host went offline. Rejoin when the host opens the room again."
-      });
-      cleanupRoomMusicState(code);
     } catch (err) {
-      console.error("Error during saved room host-offline cleanup:", err);
+      console.error("Error during member disconnect grace cleanup:", err);
     } finally {
-      hostOfflineTimers.delete(code);
+      memberDisconnectTimers.delete(key);
     }
-  }, 60000);
+  }, 25000);
 
-  hostOfflineTimers.set(code, timer);
+  memberDisconnectTimers.set(key, timer);
 }
 
 /**
@@ -139,6 +136,9 @@ export function initializeSocket(server) {
 
   // 1. Create a new Socket.io instance attached to the HTTP server
   io = new Server(server, {
+    pingInterval: 25000,
+    pingTimeout: 120000, // 2m tolerance so mobile background/screen-lock doesn't drop members
+    connectTimeout: 45000,
     cors: {
       origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes("*") || !process.env.CLIENT_URL) {
@@ -171,29 +171,26 @@ export function initializeSocket(server) {
           return;
         }
 
-        const isHost = room.host?.toString() === socket.user?.id?.toString();
-        if (!room.isActive && !(room.isSaved && isHost)) {
+        if (!room.isActive && !room.isSaved) {
           socket.emit("room:closed", {
-            message: "This room is currently offline. Ask the host to open it first."
+            message: "This room is no longer available."
           });
           return;
         }
 
-        // Cancel pending deletion/offline timers since a member/host joined or reconnected
+        // Cancel pending deletion/disconnect timers since user joined or reconnected
         cancelRoomCleanup(code);
-        if (isHost) {
-          cancelHostOfflineCleanup(code);
-        }
+        cancelMemberDisconnect(code, socket.user?.id);
 
         socket.join(code);
         socket.currentRoom = code;
 
-        // Re-add user to room members (and activate saved room when host joins)
+        // Re-add user to room members and ensure room is marked active
         if (socket.user?.id) {
-          const update = isHost
-            ? { $set: { isActive: true }, $addToSet: { member: socket.user.id } }
-            : { $addToSet: { member: socket.user.id } };
-          await roomModel.findByIdAndUpdate(room._id, update);
+          await roomModel.findByIdAndUpdate(room._id, {
+            $set: { isActive: true },
+            $addToSet: { member: socket.user.id }
+          });
         }
 
         // Hydrate saved tracks from MongoDB if server RAM cache isn't initialized yet
@@ -225,6 +222,7 @@ export function initializeSocket(server) {
       if (!roomCode) return;
       const code = roomCode.toString().trim().toUpperCase();
 
+      cancelMemberDisconnect(code, socket.user?.id);
       socket.leave(code);
       socket.to(code).emit("room:user_left", {
         userId: socket.user?.id,
@@ -254,7 +252,7 @@ export function initializeSocket(server) {
     // Register music synchronization event handlers
     registerMusicHandler(io, socket);
 
-    // Handle user disconnection (network loss, page refresh, closed tab, etc.)
+    // Handle user disconnection (network loss, page refresh, background sleep, etc.)
     socket.on("disconnect", async () => {
       console.log(`Socket disconnected: ${socket.id}`);
 
@@ -262,28 +260,21 @@ export function initializeSocket(server) {
         const roomCode = socket.currentRoom;
         const userId = socket.user?.id;
 
-        socket.to(roomCode).emit("room:user_left", {
-          userId,
-          socketId: socket.id
-        });
+        if (userId) {
+          if (!isUserConnectedToRoom(roomCode, userId)) {
+            scheduleMemberDisconnect(roomCode, userId, socket.id);
+          }
+        } else {
+          socket.to(roomCode).emit("room:user_left", {
+            userId,
+            socketId: socket.id
+          });
+        }
 
         const remainingSockets = io.sockets.adapter.rooms.get(roomCode);
         if (!remainingSockets || remainingSockets.size === 0) {
-          console.log(`All sockets disconnected from Room ${roomCode}. Starting 60s grace period.`);
+          console.log(`All sockets disconnected from Room ${roomCode}. Starting 3m grace period.`);
           scheduleRoomCleanup(roomCode);
-          return;
-        }
-
-        // If the host of a saved room disconnects while friends remain, start 60s host grace timer
-        try {
-          const room = await roomModel.findOne({ roomCode }).select("host isSaved");
-          if (room?.isSaved && userId && room.host?.toString() === userId.toString()) {
-            if (!isUserConnectedToRoom(roomCode, userId)) {
-              scheduleHostOfflineCleanup(roomCode, userId);
-            }
-          }
-        } catch (err) {
-          console.error("Error checking host disconnect:", err);
         }
       }
     });

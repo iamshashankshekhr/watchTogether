@@ -5,6 +5,7 @@ import roomModel from "../room/room.model.js";
 const roomMusicStates = new Map();
 
 const MAX_SAVED_TRACKS = 1000;
+const persistChains = new Map();
 
 const sanitizeTrack = (t) => ({
     id: t.id,
@@ -19,7 +20,8 @@ const sanitizeTrack = (t) => ({
 });
 
 /**
- * Persists playlist & playback metadata for saved (non-guest) rooms in MongoDB.
+ * Persists playlist & playback metadata sequentially per room so rapid updates
+ * never overwrite newer track additions out of order in MongoDB.
  */
 export function persistRoomMusicState(roomCode, state) {
     if (!roomCode || !state) return;
@@ -29,19 +31,26 @@ export function persistRoomMusicState(roomCode, state) {
         compactTracks.length > 0
             ? Math.min(Math.max(0, state.currentTrackIndex || 0), compactTracks.length - 1)
             : 0;
+    const permission = state.permission || "admins";
 
-    roomModel
-        .findOneAndUpdate(
-            { roomCode: code, isSaved: true },
-            {
-                $set: {
-                    tracks: compactTracks,
-                    currentTrackIndex: safeIndex,
-                    permission: state.permission || "admins"
+    const prev = persistChains.get(code) || Promise.resolve();
+    const next = prev
+        .catch(() => {})
+        .then(() =>
+            roomModel.findOneAndUpdate(
+                { roomCode: code, isSaved: true },
+                {
+                    $set: {
+                        tracks: compactTracks,
+                        currentTrackIndex: safeIndex,
+                        permission
+                    }
                 }
-            }
+            )
         )
         .catch((err) => console.error("Error persisting saved room tracks:", err));
+
+    persistChains.set(code, next);
 }
 
 /**
@@ -144,8 +153,9 @@ export function registerMusicHandler(io, socket) {
                 if (state.currentTrackIndex !== idx) tracksChanged = true;
                 state.currentTrackIndex = idx;
             } else if (state.tracks.length < MAX_SAVED_TRACKS) {
-                state.currentTrack = track;
-                state.tracks.push(track);
+                const clean = sanitizeTrack(track);
+                state.currentTrack = clean;
+                state.tracks.push(clean);
                 state.currentTrackIndex = state.tracks.length - 1;
                 tracksChanged = true;
             }
@@ -209,8 +219,9 @@ export function registerMusicHandler(io, socket) {
                 state.currentTrack = state.tracks[idx];
                 state.currentTrackIndex = idx;
             } else if (state.tracks.length < MAX_SAVED_TRACKS) {
-                state.currentTrack = track;
-                state.tracks.push(track);
+                const clean = sanitizeTrack(track);
+                state.currentTrack = clean;
+                state.tracks.push(clean);
                 state.currentTrackIndex = state.tracks.length - 1;
             }
         } else if (state.tracks[state.currentTrackIndex]) {
@@ -245,7 +256,8 @@ export function registerMusicHandler(io, socket) {
                 });
                 return;
             }
-            state.tracks.push(track);
+            const clean = sanitizeTrack(track);
+            state.tracks.push(clean);
         }
         if (!state.currentTrack && state.tracks.length > 0) {
             state.currentTrack = state.tracks[0];
@@ -255,7 +267,7 @@ export function registerMusicHandler(io, socket) {
         persistRoomMusicState(code, state);
 
         socket.to(code).emit("music:sync_add_track", {
-            track,
+            track: sanitizeTrack(track),
             senderId: socket.user?.id,
             senderName: socket.user?.name
         });
@@ -291,24 +303,23 @@ export function registerMusicHandler(io, socket) {
     });
 
     // 8. Respond to State Sync Request (from existing active member to newcomer)
+    // Server's tracks array is authoritative so a stale/backgrounded client never shrinks or wipes the queue.
     socket.on("music:respond_state_sync", ({ targetSocketId, state }) => {
         if (!targetSocketId || !state) return;
 
-        // Ignore stale empty responses when server already holds active tracks
-        const hasIncomingTrack = Boolean(state.currentTrack) || (Array.isArray(state.tracks) && state.tracks.length > 0);
-        if (socket.currentRoom) {
-            const roomState = getRoomMusicState(socket.currentRoom);
-            if (!hasIncomingTrack && roomState?.tracks?.length > 0) {
-                return;
-            }
-            if (Array.isArray(state.tracks) && state.tracks.length > 0) {
-                roomState.tracks = state.tracks;
-            }
-            if (typeof state.currentTrackIndex === "number") {
-                roomState.currentTrackIndex = state.currentTrackIndex;
-            }
-            if (state.currentTrack) {
-                roomState.currentTrack = state.currentTrack;
+        if (!socket.currentRoom) {
+            io.to(targetSocketId).emit("music:initial_state", state);
+            return;
+        }
+
+        const roomState = getRoomMusicState(socket.currentRoom);
+        const authoritativeTracks = roomState?.tracks?.length > 0
+            ? roomState.tracks
+            : (Array.isArray(state.tracks) ? state.tracks : []);
+
+        if (roomState) {
+            if (roomState.tracks.length === 0 && authoritativeTracks.length > 0) {
+                roomState.tracks = authoritativeTracks.map(sanitizeTrack);
             }
             if (typeof state.isPlaying === "boolean") {
                 roomState.isPlaying = state.isPlaying;
@@ -317,8 +328,22 @@ export function registerMusicHandler(io, socket) {
                 roomState.currentTime = state.currentTime;
                 roomState.lastUpdated = Date.now();
             }
+            if (state.currentTrack) {
+                const idx = roomState.tracks.findIndex((t) => t.id === state.currentTrack.id);
+                if (idx !== -1) {
+                    roomState.currentTrackIndex = idx;
+                    roomState.currentTrack = roomState.tracks[idx];
+                }
+            }
         }
 
-        io.to(targetSocketId).emit("music:initial_state", state);
+        io.to(targetSocketId).emit("music:initial_state", {
+            tracks: authoritativeTracks,
+            currentTrackIndex: roomState?.currentTrackIndex ?? state.currentTrackIndex ?? 0,
+            currentTrack: roomState?.currentTrack || state.currentTrack || null,
+            isPlaying: typeof state.isPlaying === "boolean" ? state.isPlaying : Boolean(roomState?.isPlaying),
+            currentTime: typeof state.currentTime === "number" ? state.currentTime : (roomState?.currentTime || 0),
+            permission: roomState?.permission || state.permission || "admins"
+        });
     });
 }

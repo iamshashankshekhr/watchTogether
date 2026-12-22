@@ -61,6 +61,15 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem("token");
     }, []);
 
+    const updateUser = useCallback((partial) => {
+        setUser((prev) => {
+            if (!prev) return prev;
+            const updated = { ...prev, ...partial };
+            localStorage.setItem("user", JSON.stringify(updated));
+            return updated;
+        });
+    }, []);
+
     // Automatically log out when the JWT expires (e.g., 1h guest or 7d account),
     // on app resume from background, or when the backend rejects an expired token.
     useEffect(() => {
@@ -101,7 +110,7 @@ export const AuthProvider = ({ children }) => {
     }, [user, logout]);
 
     return (
-        <AuthContext.Provider value={{ user, setUser, loading: false, login, logout, isAuthenticated: !!user }}>
+        <AuthContext.Provider value={{ user, setUser, updateUser, loading: false, login, logout, isAuthenticated: !!user }}>
             {children}
         </AuthContext.Provider>
     );

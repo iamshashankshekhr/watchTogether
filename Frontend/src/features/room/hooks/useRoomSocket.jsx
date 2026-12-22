@@ -17,6 +17,8 @@ export const useRoomSocket = ({
     onUserJoined,
     onUserLeft,
     onRoomClosed,
+    onRoomRenamed,
+    onMemberUpdated,
     onChatMessage
 }) => {
     const socketRef = useRef(null);
@@ -37,6 +39,8 @@ export const useRoomSocket = ({
         onUserJoined,
         onUserLeft,
         onRoomClosed,
+        onRoomRenamed,
+        onMemberUpdated,
         onChatMessage
     });
 
@@ -54,6 +58,8 @@ export const useRoomSocket = ({
             onUserJoined,
             onUserLeft,
             onRoomClosed,
+            onRoomRenamed,
+            onMemberUpdated,
             onChatMessage
         };
     });
@@ -78,6 +84,11 @@ export const useRoomSocket = ({
             withCredentials: true,
             auth: { token },
             transports: ["websocket", "polling"],
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 1000,
+            reconnectionDelayMax: 5000,
+            timeout: 20000,
             autoConnect: true
         });
 
@@ -159,20 +170,32 @@ export const useRoomSocket = ({
             handlersRef.current.onRoomClosed?.(data);
         });
 
+        socket.on("room:renamed", (data) => {
+            handlersRef.current.onRoomRenamed?.(data);
+        });
+
+        socket.on("room:member_updated", (data) => {
+            handlersRef.current.onMemberUpdated?.(data);
+        });
+
         // Reconnect or pull latest state if OS suspended socket/timers while app was minimized
-        const handleVisibilityChange = () => {
-            if (document.visibilityState !== "visible" || !socket) return;
+        const handleWakeReconnect = () => {
+            if (document.visibilityState === "hidden" || !socket) return;
             if (!socket.connected) {
                 socket.connect();
             } else {
                 socket.emit("music:request_state", { roomCode });
             }
         };
-        document.addEventListener("visibilitychange", handleVisibilityChange);
+        document.addEventListener("visibilitychange", handleWakeReconnect);
+        window.addEventListener("online", handleWakeReconnect);
+        window.addEventListener("pageshow", handleWakeReconnect);
 
         // Cleanup on unmount (page refresh or component destroy)
         return () => {
-            document.removeEventListener("visibilitychange", handleVisibilityChange);
+            document.removeEventListener("visibilitychange", handleWakeReconnect);
+            window.removeEventListener("online", handleWakeReconnect);
+            window.removeEventListener("pageshow", handleWakeReconnect);
             socket.disconnect();
             socketRef.current = null;
         };

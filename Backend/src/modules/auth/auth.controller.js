@@ -1,6 +1,7 @@
 import userModel from "./auth.model.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { getIO } from "../socket/index.js";
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -288,6 +289,67 @@ export async function googleLogin(req, res) {
         return res.status(500).json({
             success: false,
             message: "Google authentication failed",
+            error: error.message
+        });
+    }
+}
+
+export async function updateProfile(req, res) {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({ message: "Unauthorized" });
+        }
+
+        const rawName = req.body?.name;
+        const cleanName = typeof rawName === "string" ? rawName.trim().slice(0, 40) : "";
+        if (!cleanName) {
+            return res.status(400).json({ message: "Name cannot be empty" });
+        }
+
+        const updatedUser = await userModel.findByIdAndUpdate(
+            userId,
+            { $set: { name: cleanName } },
+            { new: true }
+        ).select("name email avatar isGuest");
+
+        if (!updatedUser) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        // Update live connected sockets so chat and member lists reflect the new name immediately
+        try {
+            const io = getIO();
+            for (const s of io.sockets.sockets.values()) {
+                if (s.user?.id?.toString() === userId.toString()) {
+                    s.user.name = updatedUser.name;
+                    if (s.currentRoom) {
+                        io.to(s.currentRoom).emit("room:member_updated", {
+                            userId: userId.toString(),
+                            name: updatedUser.name
+                        });
+                    }
+                }
+            }
+        } catch {
+            // Socket server not initialized
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Name updated",
+            user: {
+                id: updatedUser._id,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                avatar: updatedUser.avatar,
+                isGuest: Boolean(updatedUser.isGuest)
+            }
+        });
+    } catch (error) {
+        console.error("Update profile error:", error);
+        return res.status(500).json({
+            message: "Failed to update name",
             error: error.message
         });
     }

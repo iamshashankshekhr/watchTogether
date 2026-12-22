@@ -491,11 +491,11 @@ h1, h2, h3, h4 {
   justify-content: space-around;
   padding: 5px 6px;
   border-radius: var(--radius-full);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: var(--glass-highlight), 0 14px 36px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(36px) saturate(210%);
-  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  background: rgba(18, 18, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-highlight), 0 14px 36px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
 }
 
 .am-tab-item {
@@ -854,20 +854,19 @@ h1, h2, h3, h4 {
   gap: 10px;
 }
 
-/* Mobile Liquid Glass Mini-Player Pill */
+/* Mobile Apple Music Dark Frosted Mini-Player Pill */
 .am-mini-player {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: var(--glass-highlight), 0 12px 30px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(34px) saturate(200%);
-  -webkit-backdrop-filter: blur(34px) saturate(200%);
-  cursor: pointer;
+  background: rgba(18, 18, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
   position: relative;
   overflow: hidden;
 }
@@ -887,29 +886,6 @@ h1, h2, h3, h4 {
   height: 100%;
   background: var(--am-gradient);
   transition: width 0.25s linear;
-}
-
-/* Full-Screen Mobile Now Playing Sheet */
-.am-now-playing-sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  background: #060608;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: calc(16px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
-  overflow-y: auto;
-}
-
-.am-now-playing-backdrop {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  filter: blur(64px) saturate(1.8) brightness(0.4);
-  transform: scale(1.25);
-  pointer-events: none;
 }
 
 /* Floating Corner Download Button (Desktop & Auth Pages) */
@@ -1142,4 +1118,33 @@ dialog.install-dialog::backdrop {
     padding: 10px 15px;
     font-size: 0.84rem;
   }
+}
+
+/* Dark Frosted Settings Modal */
+.am-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.am-modal-card {
+  width: 100%;
+  max-width: 410px;
+  border-radius: 22px;
+  background: rgba(22, 22, 26, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: var(--glass-highlight), 0 24px 60px rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }

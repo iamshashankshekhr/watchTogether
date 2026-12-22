@@ -8,6 +8,7 @@ authRouter.post("/register", authController.register);
 authRouter.post("/login", authController.login);
 authRouter.post("/google", authController.googleLogin);
 authRouter.post("/guest", authController.guestLogin);
+authRouter.patch("/profile", verifyToken, authController.updateProfile);
 authRouter.post("/logout", verifyToken, authController.logout);
 
 export default authRouter;

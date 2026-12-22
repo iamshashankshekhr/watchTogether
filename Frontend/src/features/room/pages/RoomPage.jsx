@@ -12,6 +12,7 @@ import SongQueue from "../components/SongQueue";
 import ChatBox from "../components/ChatBox";
 import PlayerBar from "../components/PlayerBar";
 import InstallAppButton from "../../../components/InstallAppButton";
+import SettingsModal from "../../../components/SettingsModal";
 import YouTubePlayer from "../components/YouTubePlayer";
 
 const MAX_ROOM_TRACKS = 1000;
@@ -21,7 +22,7 @@ const isYouTubeTrack = (track) => Boolean(track && (track.source === "youtube" |
 export const RoomPage = () => {
     const { roomCode } = useParams();
     const navigate = useNavigate();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
 
     const audioRef = useRef(null);
     const loadedSrcRef = useRef("");
@@ -63,6 +64,7 @@ export const RoomPage = () => {
     const [savedOverride, setSavedOverride] = useState(null);
     const [isTogglingSave, setIsTogglingSave] = useState(false);
     const [copiedInvite, setCopiedInvite] = useState(false);
+    const [showSettings, setShowSettings] = useState(false);
 
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth <= 900);
@@ -81,6 +83,14 @@ export const RoomPage = () => {
                     setSavedOverride(null);
                     if (data.room.member && Array.isArray(data.room.member)) {
                         setMembers(data.room.member);
+                    }
+                    if (Array.isArray(data.room.tracks) && data.room.tracks.length > 0 && tracksRef.current.length === 0) {
+                        tracksRef.current = data.room.tracks;
+                        setTracks(data.room.tracks);
+                        const idx = typeof data.room.currentTrackIndex === "number" ? data.room.currentTrackIndex : 0;
+                        const safeIdx = Math.min(Math.max(0, idx), data.room.tracks.length - 1);
+                        currentTrackIndexRef.current = safeIdx;
+                        setCurrentTrackIndex(safeIdx);
                     }
                 }
             } catch (err) {
@@ -361,13 +371,19 @@ export const RoomPage = () => {
         if (!track) return;
         setTracks((prev) => {
             if (prev.some((t) => t.id === track.id)) return prev;
-            return [...prev, track];
+            const next = [...prev, track];
+            tracksRef.current = next;
+            return next;
         });
     }, []);
 
     const handleSyncRemoveTrack = useCallback(({ trackId }) => {
         if (!trackId) return;
-        setTracks((prev) => prev.filter((t) => t.id !== trackId));
+        setTracks((prev) => {
+            const next = prev.filter((t) => t.id !== trackId);
+            tracksRef.current = next;
+            return next;
+        });
     }, []);
 
     const handlePermissionChanged = useCallback(({ permission: newPerm }) => {
@@ -394,6 +410,18 @@ export const RoomPage = () => {
         alert(data?.message || "Room has been closed.");
         navigate("/");
     }, [navigate]);
+
+    const handleRoomRenamed = useCallback(({ name }) => {
+        if (!name) return;
+        setRoom((prev) => (prev ? { ...prev, name } : prev));
+    }, []);
+
+    const handleMemberUpdated = useCallback(({ userId, name }) => {
+        if (!userId || !name) return;
+        setMembers((prev) =>
+            prev.map((m) => ((m._id || m.id)?.toString() === userId.toString() ? { ...m, name } : m))
+        );
+    }, []);
 
     // Connect Socket Hook (only connects when room is confirmed in DB)
     const {
@@ -436,6 +464,8 @@ export const RoomPage = () => {
         onUserJoined: handleUserJoined,
         onUserLeft: handleUserLeft,
         onRoomClosed: handleRoomClosed,
+        onRoomRenamed: handleRoomRenamed,
+        onMemberUpdated: handleMemberUpdated,
         onChatMessage: handleChatMessage
     });
 
@@ -561,7 +591,9 @@ export const RoomPage = () => {
             alert("Playback controls are restricted to Host Only.");
             return;
         }
-        setTracks((prev) => prev.filter((t) => t.id !== trackId));
+        const next = tracksRef.current.filter((t) => t.id !== trackId);
+        tracksRef.current = next;
+        setTracks(next);
         emitRemoveTrack(trackId);
     };
 
@@ -830,6 +862,19 @@ export const RoomPage = () => {
                     )}
 
                     <InstallAppButton variant="header" />
+
+                    <button
+                        type="button"
+                        onClick={() => setShowSettings(true)}
+                        className="am-circle-btn"
+                        title="Settings (Name & Jam Name)"
+                        aria-label="Settings"
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                    </button>
                 </div>
             </header>
 
@@ -1132,6 +1177,23 @@ export const RoomPage = () => {
                         canControl={canControl}
                     />
                 </>
+            )}
+
+            {showSettings && (
+                <SettingsModal
+                    onClose={() => setShowSettings(false)}
+                    user={user}
+                    roomCode={room?.roomCode || roomCode}
+                    roomName={room?.name || ""}
+                    canRenameJam={canControl}
+                    onUserUpdated={(newName) => {
+                        updateUser({ name: newName });
+                        if (currentUserId) {
+                            handleMemberUpdated({ userId: currentUserId, name: newName });
+                        }
+                    }}
+                    onRoomRenamed={(newName) => handleRoomRenamed({ name: newName })}
+                />
             )}
 
         </div>

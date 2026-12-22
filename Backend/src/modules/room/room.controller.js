@@ -132,15 +132,11 @@ export async function joinRoom(req, res) {
             return res.status(404).json({ message: "Room not found" });
         }
 
-        const isHost = existingRoom.host?.toString() === userId.toString();
-
-        // Friends can only join when the host is currently active in the room
-        if (!existingRoom.isActive) {
-            if (!(existingRoom.isSaved && isHost)) {
-                return res.status(404).json({
-                    message: "This room is currently offline. Only the host can activate it."
-                });
-            }
+        // Saved rooms can be opened/joined by members even when the host is offline
+        if (!existingRoom.isActive && !existingRoom.isSaved) {
+            return res.status(404).json({
+                message: "This room is no longer available."
+            });
         }
 
         cancelRoomCleanup(roomCode);
@@ -185,29 +181,8 @@ export async function leaveRoom(req, res) {
 
         const isHost = room.host?.toString() === userId.toString();
 
-        // Saved host rooms stay in the host's account, but go offline when the host leaves
+        // Saved rooms stay saved even if the host leaves; keep room live for remaining members
         if (room.isSaved) {
-            if (isHost) {
-                cancelRoomCleanup(roomCode);
-                await roomModel.findByIdAndUpdate(room._id, {
-                    $set: { isActive: false, member: [] }
-                });
-                cleanupRoomMusicState(roomCode);
-
-                try {
-                    getIO().to(roomCode).emit("room:closed", {
-                        message: "Host left the room. It remains saved in the host's account."
-                    });
-                } catch {
-                    // Socket server not initialized or no listeners
-                }
-
-                return res.status(200).json({
-                    message: "Room deactivated and saved in your account.",
-                    roomDeleted: false
-                });
-            }
-
             const updatedRoom = await roomModel.findByIdAndUpdate(
                 room._id,
                 { $pull: { member: userId } },
@@ -215,6 +190,14 @@ export async function leaveRoom(req, res) {
             )
                 .populate("host", "name email avatar")
                 .populate("member", "name email avatar");
+
+            if (!updatedRoom.member || updatedRoom.member.length === 0) {
+                cancelRoomCleanup(roomCode);
+                await roomModel.findByIdAndUpdate(room._id, {
+                    $set: { isActive: false, member: [] }
+                });
+                cleanupRoomMusicState(roomCode);
+            }
 
             return res.status(200).json({
                 message: "Left room successfully.",
@@ -288,11 +271,8 @@ export async function getRoomByCode(req, res) {
             return res.status(404).json({ message: "Active room not found" });
         }
 
-        const hostId = room.host?._id?.toString() || room.host?.toString();
-        const isHost = Boolean(hostId && userId && hostId === userId.toString());
-
         if (!room.isActive) {
-            if (room.isSaved && isHost) {
+            if (room.isSaved) {
                 cancelRoomCleanup(roomCode);
                 room = await roomModel.findByIdAndUpdate(
                     room._id,
@@ -306,7 +286,7 @@ export async function getRoomByCode(req, res) {
                     .populate("member", "name email avatar");
             } else {
                 return res.status(404).json({
-                    message: "This room is offline. Ask the host to open it first."
+                    message: "This room is no longer active."
                 });
             }
         }
@@ -444,6 +424,61 @@ export async function unsaveRoom(req, res) {
         console.error("Unsave room error:", error);
         return res.status(500).json({
             message: "Internal server error",
+            error: error.message
+        });
+    }
+}
+
+export async function renameRoom(req, res) {
+    try {
+        const roomCode = normalizeCode(req.params?.roomCode);
+        const userId = req.user?.id;
+        const cleanName = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 50) : "";
+
+        if (!roomCode) {
+            return res.status(400).json({ message: "Room code is required" });
+        }
+
+        if (!cleanName) {
+            return res.status(400).json({ message: "Jam name cannot be empty" });
+        }
+
+        const room = await roomModel.findOne({ roomCode });
+        if (!room) {
+            return res.status(404).json({ message: "Room not found" });
+        }
+
+        const isHost = room.host?.toString() === userId?.toString();
+        const canRename = isHost || room.permission === "everyone";
+        if (!canRename) {
+            return res.status(403).json({ message: "Only the room host can change the jam name." });
+        }
+
+        await roomModel.findByIdAndUpdate(room._id, {
+            $set: { name: cleanName }
+        });
+
+        try {
+            getIO().to(roomCode).emit("room:renamed", {
+                roomCode,
+                name: cleanName
+            });
+        } catch {
+            // Socket server not initialized
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Jam name updated",
+            room: {
+                roomCode,
+                name: cleanName
+            }
+        });
+    } catch (error) {
+        console.error("Rename room error:", error);
+        return res.status(500).json({
+            message: "Failed to rename jam",
             error: error.message
         });
     }

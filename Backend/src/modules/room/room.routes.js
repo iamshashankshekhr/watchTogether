@@ -12,6 +12,7 @@ roomRouter.post("/join", roomController.joinRoom);
 roomRouter.post("/leave", roomController.leaveRoom);
 roomRouter.post("/:roomCode/save", roomController.saveRoom);
 roomRouter.delete("/:roomCode/save", roomController.unsaveRoom);
+roomRouter.patch("/:roomCode", roomController.renameRoom);
 roomRouter.delete("/:roomCode", roomController.deleteRoom);
 roomRouter.get("/:roomCode", roomController.getRoomByCode);
 

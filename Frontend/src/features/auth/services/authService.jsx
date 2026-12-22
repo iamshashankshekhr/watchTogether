@@ -31,3 +31,9 @@ export const googleAuthLogin = async (payload) => {
     return res.data;
 };
 
+// 6. Update display name
+export const updateProfileName = async (name) => {
+    const res = await apiClient.patch('/auth/profile', { name });
+    return res.data;
+};
+

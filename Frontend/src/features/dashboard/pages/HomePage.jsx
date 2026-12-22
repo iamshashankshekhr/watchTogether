@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
 import { createRoom, joinRoom, getMyRooms, deleteRoom, unsaveRoom } from "../services/dashboardService";
 import InstallAppButton from "../../../components/InstallAppButton";
+import SettingsModal from "../../../components/SettingsModal";
 
 const ROOM_GRADIENTS = [
     "radial-gradient(circle at 30% 30%, #f59e0b 0%, #92400e 48%, #291808 100%)",
@@ -33,9 +34,10 @@ const HomePage = () => {
     const [error, setError] = useState("");
     const [statusMessage, setStatusMessage] = useState("");
     const [mobileTab, setMobileTab] = useState("home"); // "home" | "library"
+    const [showSettings, setShowSettings] = useState(false);
     const [isMobile, setIsMobile] = useState(typeof window !== "undefined" ? window.innerWidth <= 900 : false);
 
-    const { user, logout } = useAuth();
+    const { user, logout, updateUser } = useAuth();
     const navigate = useNavigate();
     const isGuest = Boolean(user?.isGuest);
     const [loadingRooms, setLoadingRooms] = useState(!isGuest);
@@ -119,10 +121,6 @@ const HomePage = () => {
     };
 
     const handleOpenSavedRoom = async (roomItem) => {
-        if (!roomItem.isHost && !roomItem.isActive) {
-            setError("Host is offline right now. You can join when the host opens this room.");
-            return;
-        }
         setOpeningCode(roomItem.roomCode);
         setStatusMessage(`Opening #${roomItem.roomCode}...`);
         await handleJoinByCode(roomItem.roomCode);
@@ -189,6 +187,18 @@ const HomePage = () => {
                     <span className={isGuest ? "badge badge-purple" : "badge badge-cyan"}>
                         {isGuest ? "Guest" : user?.name?.split(" ")[0] || "Member"}
                     </span>
+                    <button
+                        type="button"
+                        onClick={() => setShowSettings(true)}
+                        className="am-circle-btn"
+                        title="Settings (Name & Jam Name)"
+                        aria-label="Settings"
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="3" />
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                    </button>
                     <button
                         type="button"
                         onClick={handleLogout}
@@ -303,15 +313,13 @@ const HomePage = () => {
                     ) : (
                         <div className="am-rooms-grid">
                             {myRooms.map((r) => {
-                                const canJoin = r.isHost || r.isActive;
                                 return (
                                     <div key={r._id || r.roomCode} className="am-room-tile">
                                         <div
                                             onClick={() => handleOpenSavedRoom(r)}
                                             className="am-room-cover"
                                             style={{
-                                                background: getRoomGradient(`${r.roomCode}${r.name}`),
-                                                opacity: canJoin ? 1 : 0.6
+                                                background: getRoomGradient(`${r.roomCode}${r.name}`)
                                             }}
                                         >
                                             <div className="am-room-cover-badges">
@@ -323,9 +331,7 @@ const HomePage = () => {
                                                         ? "..."
                                                         : r.isActive
                                                             ? "Live"
-                                                            : r.isHost
-                                                                ? "Ready"
-                                                                : "Offline"}
+                                                            : "Ready"}
                                                 </span>
                                             </div>
 
@@ -414,6 +420,24 @@ const HomePage = () => {
                         <InstallAppButton variant="tab" />
                     </nav>
                 </div>
+            )}
+
+            {showSettings && (
+                <SettingsModal
+                    onClose={() => setShowSettings(false)}
+                    user={user}
+                    hostedRooms={myRooms.filter((r) => r.isHost)}
+                    onUserUpdated={(newName) => {
+                        updateUser({ name: newName });
+                        setStatusMessage("Display name updated.");
+                    }}
+                    onHostedRoomRenamed={(code, newName) => {
+                        setMyRooms((prev) =>
+                            prev.map((r) => (r.roomCode === code ? { ...r, name: newName } : r))
+                        );
+                        setStatusMessage(`Jam #${code} renamed to "${newName}".`);
+                    }}
+                />
             )}
         </div>
     );

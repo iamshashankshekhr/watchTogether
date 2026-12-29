@@ -4,6 +4,16 @@ import { searchMusic, searchYouTubeMusic, resolveYouTubeUrl } from "../services/
 const isYouTubeLink = (val) =>
     /(?:youtube\.com|youtu\.be|music\.youtube\.com)/i.test(val || "");
 
+const ShuffleIcon = ({ size = 13 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <polyline points="16 3 21 3 21 8" />
+        <line x1="4" y1="20" x2="21" y2="3" />
+        <polyline points="21 16 21 21 16 21" />
+        <line x1="15" y1="15" x2="21" y2="21" />
+        <line x1="4" y1="4" x2="9" y2="9" />
+    </svg>
+);
+
 const RECENT_STORAGE_KEY = "wt_recent_searches";
 
 function readRecentSearches() {
@@ -31,6 +41,7 @@ const SongQueue = ({
     onSelectTrack,
     onAddTrack,
     onPlayNow,
+    onShuffleTracks,
     onRemoveTrack
 }) => {
     const [searchSource, setSearchSource] = useState("jiosaavn"); // "jiosaavn" | "youtube"
@@ -332,6 +343,26 @@ const SongQueue = ({
                                     </>
                                 )}
                             </button>
+
+                            {onShuffleTracks && (
+                                <button
+                                    type="button"
+                                    onClick={onShuffleTracks}
+                                    disabled={tracks.length < 2 || !canControl}
+                                    className="am-action-glass-btn"
+                                    style={{
+                                        height: "36px",
+                                        padding: "0 16px",
+                                        fontSize: "0.84rem",
+                                        opacity: tracks.length < 2 || !canControl ? 0.45 : 1,
+                                        cursor: tracks.length < 2 || !canControl ? "not-allowed" : "pointer"
+                                    }}
+                                    title={canControl ? "Shuffle queue" : "Controls locked to Host"}
+                                >
+                                    <ShuffleIcon size={14} />
+                                    <span>Shuffle</span>
+                                </button>
+                            )}
                         </div>
                     </div>
                 </section>
@@ -531,10 +562,27 @@ const SongQueue = ({
             {/* Room Queue Section */}
             {showQueueSection && (
                 <div style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
                         <span style={{ fontSize: "0.82rem", color: "#8e8e93", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase" }}>
                             Up Next • {tracks.length}
                         </span>
+
+                        {onShuffleTracks && tracks.length > 1 && (
+                            <button
+                                type="button"
+                                onClick={onShuffleTracks}
+                                disabled={!canControl}
+                                className="am-action-glass-btn"
+                                style={{
+                                    opacity: canControl ? 1 : 0.45,
+                                    cursor: canControl ? "pointer" : "not-allowed"
+                                }}
+                                title={canControl ? "Shuffle songs order" : "Controls locked to Host"}
+                            >
+                                <ShuffleIcon size={12} />
+                                <span>Shuffle</span>
+                            </button>
+                        )}
                     </div>
 
                     {tracks.length === 0 ? (

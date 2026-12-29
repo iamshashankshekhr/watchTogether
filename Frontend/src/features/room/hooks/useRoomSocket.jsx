@@ -13,6 +13,7 @@ export const useRoomSocket = ({
     onSyncTrackChange,
     onSyncAddTrack,
     onSyncRemoveTrack,
+    onSyncShuffle,
     onPermissionChanged,
     onUserJoined,
     onUserLeft,
@@ -35,6 +36,7 @@ export const useRoomSocket = ({
         onSyncTrackChange,
         onSyncAddTrack,
         onSyncRemoveTrack,
+        onSyncShuffle,
         onPermissionChanged,
         onUserJoined,
         onUserLeft,
@@ -54,6 +56,7 @@ export const useRoomSocket = ({
             onSyncTrackChange,
             onSyncAddTrack,
             onSyncRemoveTrack,
+            onSyncShuffle,
             onPermissionChanged,
             onUserJoined,
             onUserLeft,
@@ -151,6 +154,10 @@ export const useRoomSocket = ({
 
         socket.on("music:sync_remove_track", (data) => {
             handlersRef.current.onSyncRemoveTrack?.(data);
+        });
+
+        socket.on("music:sync_shuffle", (data) => {
+            handlersRef.current.onSyncShuffle?.(data);
         });
 
         socket.on("room:permission_changed", (data) => {
@@ -266,6 +273,16 @@ export const useRoomSocket = ({
         });
     }, [roomCode]);
 
+    // Emit Shuffle Queue Order
+    const emitShuffleTracks = useCallback((orderedIds, activeTrackId) => {
+        if (!socketRef.current || !Array.isArray(orderedIds)) return;
+        socketRef.current.emit("music:shuffle", {
+            roomCode,
+            orderedIds,
+            activeTrackId
+        });
+    }, [roomCode]);
+
     // Emit Permission Change (everyone vs admins)
     const emitSetPermission = useCallback((permission) => {
         if (!socketRef.current || !permission) return;
@@ -295,6 +312,7 @@ export const useRoomSocket = ({
         emitTrackChange,
         emitAddTrack,
         emitRemoveTrack,
+        emitShuffleTracks,
         emitSetPermission,
         emitRespondStateSync
     };

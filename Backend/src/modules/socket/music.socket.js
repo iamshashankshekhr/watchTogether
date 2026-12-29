@@ -293,7 +293,55 @@ export function registerMusicHandler(io, socket) {
         });
     });
 
-    // 7. Direct live state request (used when mobile app wakes from background)
+    // 7. Shuffle Queue Order Event
+    socket.on("music:shuffle", ({ roomCode, orderedIds, activeTrackId }) => {
+        if (!roomCode || !Array.isArray(orderedIds)) return;
+        const code = roomCode.toString().trim().toUpperCase();
+        const state = getRoomMusicState(code);
+        if (!state || state.tracks.length < 2) return;
+
+        const byId = new Map(state.tracks.map((t) => [String(t.id), t]));
+        const reordered = [];
+        const usedIds = new Set();
+
+        for (const rawId of orderedIds) {
+            const key = String(rawId);
+            if (!usedIds.has(key) && byId.has(key)) {
+                reordered.push(byId.get(key));
+                usedIds.add(key);
+            }
+        }
+        // Preserve any concurrently added tracks that weren't in orderedIds
+        for (const track of state.tracks) {
+            const key = String(track.id);
+            if (!usedIds.has(key)) {
+                reordered.push(track);
+                usedIds.add(key);
+            }
+        }
+
+        state.tracks = reordered;
+
+        const targetActiveId = activeTrackId ?? state.currentTrack?.id;
+        if (targetActiveId !== undefined && targetActiveId !== null) {
+            const nextIdx = reordered.findIndex((t) => String(t.id) === String(targetActiveId));
+            if (nextIdx !== -1) {
+                state.currentTrackIndex = nextIdx;
+                state.currentTrack = reordered[nextIdx];
+            }
+        }
+
+        persistRoomMusicState(code, state);
+
+        socket.to(code).emit("music:sync_shuffle", {
+            tracks: state.tracks,
+            currentTrackIndex: state.currentTrackIndex,
+            senderId: socket.user?.id,
+            senderName: socket.user?.name
+        });
+    });
+
+    // 8. Direct live state request (used when mobile app wakes from background)
     socket.on("music:request_state", ({ roomCode }) => {
         if (!roomCode) return;
         const playback = getCalculatedPlayback(roomCode);

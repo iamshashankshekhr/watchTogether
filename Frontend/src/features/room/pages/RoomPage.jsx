@@ -386,6 +386,16 @@ export const RoomPage = () => {
         });
     }, []);
 
+    const handleSyncShuffle = useCallback(({ tracks: nextTracks, currentTrackIndex: nextIdx }) => {
+        if (!Array.isArray(nextTracks) || nextTracks.length === 0) return;
+        tracksRef.current = nextTracks;
+        setTracks(nextTracks);
+        if (typeof nextIdx === "number" && nextIdx >= 0 && nextIdx < nextTracks.length) {
+            currentTrackIndexRef.current = nextIdx;
+            setCurrentTrackIndex(nextIdx);
+        }
+    }, []);
+
     const handlePermissionChanged = useCallback(({ permission: newPerm }) => {
         if (newPerm) setPermission(newPerm);
     }, []);
@@ -433,6 +443,7 @@ export const RoomPage = () => {
         emitTrackChange,
         emitAddTrack,
         emitRemoveTrack,
+        emitShuffleTracks,
         emitSetPermission,
         emitRespondStateSync
     } = useRoomSocket({
@@ -460,6 +471,7 @@ export const RoomPage = () => {
         onSyncTrackChange: handleSyncTrackChange,
         onSyncAddTrack: handleSyncAddTrack,
         onSyncRemoveTrack: handleSyncRemoveTrack,
+        onSyncShuffle: handleSyncShuffle,
         onPermissionChanged: handlePermissionChanged,
         onUserJoined: handleUserJoined,
         onUserLeft: handleUserLeft,
@@ -598,6 +610,41 @@ export const RoomPage = () => {
         tracksRef.current = next;
         setTracks(next);
         emitRemoveTrack(trackId);
+    };
+
+    const handleShuffleTracks = () => {
+        if (!canControl) {
+            alert("Playback controls are restricted to Host Only.");
+            return;
+        }
+        const currentList = tracksRef.current;
+        if (currentList.length < 2) return;
+
+        const shuffled = [...currentList];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        // Ensure visible order change when only 2 tracks or rare identical permutation
+        const unchanged = shuffled.every((t, idx) => String(t.id) === String(currentList[idx].id));
+        if (unchanged) {
+            [shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]];
+        }
+
+        const activeTrack = currentTrackRef.current;
+        const nextIndex = activeTrack
+            ? Math.max(0, shuffled.findIndex((t) => String(t.id) === String(activeTrack.id)))
+            : currentTrackIndexRef.current;
+
+        tracksRef.current = shuffled;
+        setTracks(shuffled);
+        currentTrackIndexRef.current = nextIndex;
+        setCurrentTrackIndex(nextIndex);
+
+        emitShuffleTracks(
+            shuffled.map((t) => t.id),
+            activeTrack?.id
+        );
     };
 
     const handlePermissionChange = (newPerm) => {
@@ -974,6 +1021,7 @@ export const RoomPage = () => {
                                 onSelectTrack={handleSelectTrack}
                                 onAddTrack={handleAddTrack}
                                 onPlayNow={handlePlayNow}
+                                onShuffleTracks={handleShuffleTracks}
                                 onRemoveTrack={canControl ? handleRemoveTrack : undefined}
                             />
                         )}
@@ -988,6 +1036,7 @@ export const RoomPage = () => {
                                 onSelectTrack={handleSelectTrack}
                                 onAddTrack={handleAddTrack}
                                 onPlayNow={handlePlayNow}
+                                onShuffleTracks={handleShuffleTracks}
                                 onRemoveTrack={canControl ? handleRemoveTrack : undefined}
                             />
                         )}
@@ -1154,6 +1203,7 @@ export const RoomPage = () => {
                                     onSelectTrack={handleSelectTrack}
                                     onAddTrack={handleAddTrack}
                                     onPlayNow={handlePlayNow}
+                                    onShuffleTracks={handleShuffleTracks}
                                     onRemoveTrack={canControl ? handleRemoveTrack : undefined}
                                 />
                             </div>

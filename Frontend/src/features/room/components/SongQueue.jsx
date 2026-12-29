@@ -196,6 +196,13 @@ const SongQueue = ({
     const renderSearchRow = (song) => {
         const isYt = song.source === "youtube" || Boolean(song.videoId);
         const durText = typeof song.duration === "number" && song.duration > 0 ? ` • ${formatDuration(song.duration)}` : "";
+        const baseId = String(song.id);
+        const addedCount = tracks.filter(
+            (t) =>
+                String(t.id) === baseId ||
+                String(t.id).startsWith(`${baseId}__`) ||
+                (song.videoId && t.videoId === song.videoId)
+        ).length;
         return (
             <div key={song.id} className="am-track-row" onClick={() => handlePlaySearchResult(song)}>
                 <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0, flex: 1 }}>
@@ -212,6 +219,23 @@ const SongQueue = ({
                                 </span>
                             )}
                             <span className="am-track-title">{song.title}</span>
+                            {addedCount > 0 && (
+                                <span
+                                    style={{
+                                        fontSize: "0.62rem",
+                                        fontWeight: 700,
+                                        padding: "2px 6px",
+                                        borderRadius: "999px",
+                                        background: "rgba(48, 209, 88, 0.16)",
+                                        border: "1px solid rgba(48, 209, 88, 0.4)",
+                                        color: "#6ee79c",
+                                        flexShrink: 0,
+                                        whiteSpace: "nowrap"
+                                    }}
+                                >
+                                    {addedCount > 1 ? `Already Added ×${addedCount}` : "Already Added"}
+                                </span>
+                            )}
                         </div>
                         <div className="am-track-sub">
                             {isYt ? "Video" : "Song"} • {song.artist}{durText}
@@ -258,7 +282,8 @@ const SongQueue = ({
                 background: "#000000",
                 overflowY: "auto",
                 height: "100%",
-                paddingBottom: mode === "all" ? "20px" : "152px"
+                minHeight: 0,
+                paddingBottom: mode === "all" ? "20px" : "172px"
             }}
         >
             {/* Mobile Playlist Hero Header (Apple Music Playlist Style) */}

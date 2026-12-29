@@ -641,6 +641,7 @@ h1, h2, h3, h4 {
 
 .room-main-grid {
   flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 270px 1fr 320px;
   overflow: hidden;
@@ -817,15 +818,18 @@ h1, h2, h3, h4 {
 
 /* Desktop Player Bar */
 .player-bar-container {
-  min-height: 70px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(20, 20, 24, 0.72);
+  min-height: 78px;
+  margin: 0 12px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 20, 24, 0.84);
+  box-shadow: var(--glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(30px) saturate(190%);
   -webkit-backdrop-filter: blur(30px) saturate(190%);
   display: grid;
   grid-template-columns: 260px 1fr 220px;
   align-items: center;
-  padding: 8px 22px;
+  padding: 12px 22px;
   user-select: none;
   flex-shrink: 0;
 }
@@ -857,35 +861,17 @@ h1, h2, h3, h4 {
 /* Mobile Apple Music Dark Frosted Mini-Player Pill */
 .am-mini-player {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 12px 8px;
   border-radius: 18px;
-  background: rgba(18, 18, 22, 0.8);
+  background: rgba(18, 18, 22, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: var(--glass-highlight), 0 12px 32px rgba(0, 0, 0, 0.78);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   position: relative;
   overflow: hidden;
-}
-
-.am-mini-progress-track {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 0;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.am-mini-progress-fill {
-  height: 100%;
-  background: var(--am-gradient);
-  transition: width 0.25s linear;
 }
 
 /* Floating Corner Download Button (Desktop & Auth Pages) */

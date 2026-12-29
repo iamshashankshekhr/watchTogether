@@ -36,12 +36,13 @@ const RoomSidebar = ({
         <aside
             style={{
                 borderRight: isMobile ? "none" : "1px solid rgba(255, 255, 255, 0.08)",
-                padding: isMobile ? "calc(64px + env(safe-area-inset-top)) 16px 152px" : "18px",
+                padding: isMobile ? "calc(64px + env(safe-area-inset-top)) 16px 172px" : "18px",
                 display: "flex",
                 flexDirection: "column",
                 gap: "18px",
                 background: "#000000",
                 height: "100%",
+                minHeight: 0,
                 overflowY: "auto"
             }}
         >

@@ -19,87 +19,133 @@ const PlayerBar = ({
     onNext,
     canControl = true
 }) => {
-    const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
     if (variant === "mini") {
         if (!currentTrack) return null;
 
         return (
             <div className="am-mini-player">
-                <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
-                    <img
-                        src={currentTrack.image || "/pwa-192x192.png"}
-                        alt={currentTrack.title}
-                        style={{ width: "40px", height: "40px", borderRadius: "8px", objectFit: "cover", flexShrink: 0 }}
-                    />
-                    <div style={{ minWidth: 0, overflow: "hidden" }}>
-                        <div style={{ fontSize: "0.86rem", fontWeight: 600, color: "#ffffff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {currentTrack.title}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", width: "100%" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: 1 }}>
+                        <img
+                            src={currentTrack.image || "/pwa-192x192.png"}
+                            alt={currentTrack.title}
+                            style={{ width: "38px", height: "38px", borderRadius: "8px", objectFit: "cover", flexShrink: 0 }}
+                        />
+                        <div style={{ minWidth: 0, overflow: "hidden" }}>
+                            <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#ffffff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {currentTrack.title}
+                            </div>
+                            <div style={{ fontSize: "0.72rem", color: "rgba(255, 255, 255, 0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                                {currentTrack.artist}
+                            </div>
                         </div>
-                        <div style={{ fontSize: "0.74rem", color: "rgba(255, 255, 255, 0.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {currentTrack.artist}
-                        </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0 }}>
+                        <button
+                            type="button"
+                            onClick={onPrev}
+                            disabled={!canControl}
+                            aria-label="Previous track"
+                            style={{
+                                width: "32px",
+                                height: "32px",
+                                borderRadius: "50%",
+                                border: "none",
+                                background: "transparent",
+                                color: canControl ? "#ffffff" : "#636366",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: canControl ? "pointer" : "not-allowed"
+                            }}
+                        >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                <rect x="4.5" y="4" width="2.5" height="16" rx="1" />
+                                <polygon points="19 4 9 12 19 20 19 4" />
+                            </svg>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={togglePlay}
+                            disabled={!canControl}
+                            aria-label={isPlaying ? "Pause" : "Play"}
+                            style={{
+                                width: "34px",
+                                height: "34px",
+                                borderRadius: "50%",
+                                border: "none",
+                                background: "rgba(255, 255, 255, 0.14)",
+                                color: canControl ? "#ffffff" : "#636366",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: canControl ? "pointer" : "not-allowed"
+                            }}
+                        >
+                            {isPlaying ? (
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="6" y="4" width="4" height="16" rx="1" />
+                                    <rect x="14" y="4" width="4" height="16" rx="1" />
+                                </svg>
+                            ) : (
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                    <polygon points="7 4 20 12 7 20 7 4" />
+                                </svg>
+                            )}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={onNext}
+                            disabled={!canControl}
+                            aria-label="Next track"
+                            style={{
+                                width: "32px",
+                                height: "32px",
+                                borderRadius: "50%",
+                                border: "none",
+                                background: "transparent",
+                                color: canControl ? "#ffffff" : "#636366",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                cursor: canControl ? "pointer" : "not-allowed"
+                            }}
+                        >
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="5 4 15 12 5 20 5 4" />
+                                <rect x="17" y="4" width="2.5" height="16" rx="1" />
+                            </svg>
+                        </button>
                     </div>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                    <button
-                        type="button"
-                        onClick={togglePlay}
+                {/* Seek / Forward-Backward Timeline Slider */}
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", width: "100%" }}>
+                    <span style={{ fontSize: "0.66rem", color: "rgba(255, 255, 255, 0.65)", fontFamily: "var(--font-mono)", minWidth: "30px" }}>
+                        {formatTime(currentTime)}
+                    </span>
+                    <input
+                        type="range"
+                        min="0"
+                        max={duration || 100}
+                        value={Math.min(currentTime, duration || 100)}
+                        onChange={onSeek}
                         disabled={!canControl}
-                        aria-label={isPlaying ? "Pause" : "Play"}
+                        aria-label="Seek track position"
                         style={{
-                            width: "34px",
-                            height: "34px",
-                            borderRadius: "50%",
-                            border: "none",
-                            background: "transparent",
-                            color: canControl ? "#ffffff" : "#636366",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            cursor: canControl ? "pointer" : "not-allowed"
+                            flex: 1,
+                            accentColor: "var(--am-red)",
+                            height: "3px",
+                            cursor: canControl ? "pointer" : "not-allowed",
+                            opacity: canControl ? 1 : 0.5
                         }}
-                    >
-                        {isPlaying ? (
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <rect x="6" y="4" width="4" height="16" rx="1" />
-                                <rect x="14" y="4" width="4" height="16" rx="1" />
-                            </svg>
-                        ) : (
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                                <polygon points="6 3 20 12 6 21 6 3" />
-                            </svg>
-                        )}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={onNext}
-                        disabled={!canControl}
-                        aria-label="Next track"
-                        style={{
-                            width: "32px",
-                            height: "32px",
-                            borderRadius: "50%",
-                            border: "none",
-                            background: "transparent",
-                            color: canControl ? "#ffffff" : "#636366",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            cursor: canControl ? "pointer" : "not-allowed"
-                        }}
-                    >
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                            <polygon points="5 4 15 12 5 20 5 4" />
-                            <rect x="17" y="4" width="2.5" height="16" rx="1" />
-                        </svg>
-                    </button>
-                </div>
-
-                <div className="am-mini-progress-track">
-                    <div className="am-mini-progress-fill" style={{ width: `${progressPercent}%` }} />
+                    />
+                    <span style={{ fontSize: "0.66rem", color: "rgba(255, 255, 255, 0.65)", fontFamily: "var(--font-mono)", minWidth: "30px", textAlign: "right" }}>
+                        {formatTime(duration)}
+                    </span>
                 </div>
             </div>
         );

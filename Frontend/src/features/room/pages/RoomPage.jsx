@@ -575,15 +575,18 @@ export const RoomPage = () => {
 
     const handleAddTrack = (newTrack) => {
         if (!newTrack) return;
-        if (tracksRef.current.some((t) => t.id === newTrack.id)) return;
         if (tracksRef.current.length >= MAX_ROOM_TRACKS) {
             alert(`Queue limit reached (max ${MAX_ROOM_TRACKS} songs per jam).`);
             return;
         }
-        const updated = [...tracksRef.current, newTrack];
+        const alreadyExists = tracksRef.current.some((t) => String(t.id) === String(newTrack.id));
+        const trackToAdd = alreadyExists
+            ? { ...newTrack, id: `${newTrack.id}__${Date.now()}` }
+            : newTrack;
+        const updated = [...tracksRef.current, trackToAdd];
         tracksRef.current = updated;
         setTracks(updated);
-        emitAddTrack(newTrack);
+        emitAddTrack(trackToAdd);
     };
 
     const handleRemoveTrack = (trackId) => {
@@ -622,12 +625,18 @@ export const RoomPage = () => {
             alert("Playback controls are restricted to Host Only.");
             return;
         }
-        const existingIdx = tracksRef.current.findIndex((t) => t.id === track.id);
+        const existingIdx = tracksRef.current.findIndex(
+            (t) =>
+                String(t.id) === String(track.id) ||
+                String(t.id).startsWith(`${track.id}__`) ||
+                (track.videoId && t.videoId === track.videoId)
+        );
         if (existingIdx !== -1) {
+            const matchedTrack = tracksRef.current[existingIdx];
             setCurrentTrackIndex(existingIdx);
-            syncAudioTrack(tracksRef.current[existingIdx], 0, true);
-            emitTrackChange(existingIdx, track);
-            emitPlay(track, 0);
+            syncAudioTrack(matchedTrack, 0, true);
+            emitTrackChange(existingIdx, matchedTrack);
+            emitPlay(matchedTrack, 0);
         } else {
             if (tracksRef.current.length >= MAX_ROOM_TRACKS) {
                 alert(`Queue limit reached (max ${MAX_ROOM_TRACKS} songs per jam).`);
@@ -917,7 +926,7 @@ export const RoomPage = () => {
 
             {/* Main Area: Mobile Tab Views / Desktop 3-Column Layout */}
             {isMobile ? (
-                <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
                     {isYouTubeTrack(currentTrack) && (
                         <div style={{ paddingTop: "calc(56px + env(safe-area-inset-top))" }}>
                             <YouTubePlayer
@@ -949,7 +958,7 @@ export const RoomPage = () => {
                             />
                         </div>
                     )}
-                    <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+                    <div style={{ flex: 1, minHeight: 0, overflow: "hidden", display: "flex", flexDirection: "column" }}>
                         {mobileTab === "queue" && (
                             <SongQueue
                                 mode="queue"
@@ -1104,7 +1113,7 @@ export const RoomPage = () => {
                         />
 
                         {/* Column 2: Center YouTube Player (when active) + Songs & Queue */}
-                        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", height: "100%" }}>
+                        <div style={{ display: "flex", flexDirection: "column", overflow: "hidden", height: "100%", minHeight: 0 }}>
                             {isYouTubeTrack(currentTrack) && (
                                 <YouTubePlayer
                                     videoId={currentTrack.videoId}

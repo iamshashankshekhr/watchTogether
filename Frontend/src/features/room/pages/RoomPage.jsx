@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getRoomDetails, leaveRoom, saveRoom, unsaveRoom } from "../services/roomService";
+import { getRoomDetails, leaveRoom, saveRoom, unsaveRoom  } from "../services/roomService";
 import { useAuth } from "../../../context/AuthContext";
 import usePing from "../hooks/usePing";
 import useRoomSocket from "../hooks/useRoomSocket";
@@ -83,6 +83,10 @@ export const RoomPage = () => {
                     setSavedOverride(null);
                     if (data.room.member && Array.isArray(data.room.member)) {
                         setMembers(data.room.member);
+                    }
+                    if (data.room.permission) {
+                        permissionRef.current = data.room.permission;
+                        setPermission(data.room.permission);
                     }
                     if (Array.isArray(data.room.tracks) && data.room.tracks.length > 0 && tracksRef.current.length === 0) {
                         tracksRef.current = data.room.tracks;

@@ -5,7 +5,7 @@ import { registerChatHandler } from "./chat.socket.js";
 import {
   registerMusicHandler,
   getCalculatedPlayback,
-  getRoomMusicState,
+  ensureRoomMusicState,
   cleanupRoomMusicState,
   hydrateRoomMusicState,
   persistRoomMusicState
@@ -82,7 +82,7 @@ function scheduleRoomCleanup(roomCode) {
     } finally {
       roomCleanupTimers.delete(code);
     }
-  }, 180000); // 3m grace period for background playback, page refresh & network drops
+  }, 600000); // 10m grace period so long mobile background playback never evicts room state
 
   roomCleanupTimers.set(code, timer);
 }
@@ -197,7 +197,7 @@ export function initializeSocket(server) {
         hydrateRoomMusicState(code, room);
 
         // 1. Immediately send current room playback & queue state to the joining user
-        const currentPlayback = getCalculatedPlayback(code);
+        const currentPlayback = await getCalculatedPlayback(code);
         if (currentPlayback) {
           socket.emit("music:initial_state", currentPlayback);
         }
@@ -232,10 +232,10 @@ export function initializeSocket(server) {
     });
 
     // Handle host updating playback permissions (everyone vs admins)
-    socket.on("room:set_permission", ({ roomCode, permission }) => {
+    socket.on("room:set_permission", async ({ roomCode, permission }) => {
       if (!roomCode || !permission) return;
       const code = roomCode.toString().trim().toUpperCase();
-      const state = getRoomMusicState(code);
+      const state = await ensureRoomMusicState(code);
       if (state) {
         state.permission = permission;
         persistRoomMusicState(code, state);
@@ -273,7 +273,7 @@ export function initializeSocket(server) {
 
         const remainingSockets = io.sockets.adapter.rooms.get(roomCode);
         if (!remainingSockets || remainingSockets.size === 0) {
-          console.log(`All sockets disconnected from Room ${roomCode}. Starting 3m grace period.`);
+          console.log(`All sockets disconnected from Room ${roomCode}. Starting 10m grace period.`);
           scheduleRoomCleanup(roomCode);
         }
       }
